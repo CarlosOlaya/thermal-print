@@ -552,9 +552,11 @@ export function renderTomaInventario(data: ThermalTomaInventarioPayload, options
 
 /**
  * Agenda de reservas de un día: la hoja de trabajo con la que el encargado
- * organiza las mesas. Cada reserva ocupa un bloque con hora, nombre, personas,
- * zona preferida y mesa asignada; el motivo y las notas solo salen si existen.
- * Cuando la reserva no tiene mesa, se imprime una raya para anotarla a mano.
+ * organiza las mesas. Cada reserva ocupa un bloque con hora, nombre, personas y
+ * mesa asignada, en negrilla porque es lo que se busca en la hoja. La zona
+ * preferida solo sale mientras no hay mesa (con mesa ya no orienta a nadie) y,
+ * en ese caso, la mesa se imprime como una raya para anotarla a mano. El motivo
+ * y las notas solo salen si existen. Quién imprime no sale (Carlos, 2026-11-28).
  */
 export function renderReservasDia(data: ThermalReservasDiaPayload, options: ThermalRenderOptions = {}): string {
   const ctx = context(options);
@@ -566,7 +568,6 @@ export function renderReservasDia(data: ThermalReservasDiaPayload, options: Ther
 
   lines.push(escBold(true) + center(fechaAgenda(data, ctx), ctx.width) + escBold(false));
   lines.push(`Impreso: ${formatDate(ctx.now, ctx.timezone)} ${formatTime(ctx.now, ctx.timezone)}`);
-  if (data.generado_por) lines.push(`Genera:  ${text(data.generado_por)}`);
   lines.push(ctx.sep2);
 
   if (!reservas.length) {
@@ -586,10 +587,13 @@ export function renderReservasDia(data: ThermalReservasDiaPayload, options: Ther
     const nombre = text(reserva.nombre_cliente || reserva.nombre).toUpperCase().substring(0, nombreMax);
 
     lines.push(escBold(true) + leftRight(`${hora} ${nombre}`, pers, ctx.width) + escBold(false));
-    if (reserva.zona_preferida) {
-      pushWrapped(lines, 'Zona preferida', reserva.zona_preferida, ctx);
+    const mesa = text(reserva.mesa || reserva.ubicacion);
+    if (mesa) {
+      pushWrapped(lines, 'Mesa asignada', mesa, ctx, true);
+    } else {
+      if (reserva.zona_preferida) pushWrapped(lines, 'Zona preferida', reserva.zona_preferida, ctx);
+      pushWrapped(lines, 'Mesa asignada', rayaMesa, ctx);
     }
-    pushWrapped(lines, 'Mesa asignada', text(reserva.mesa || reserva.ubicacion) || rayaMesa, ctx);
     if (reserva.motivo) pushWrapped(lines, 'Motivo', reserva.motivo, ctx);
     if (reserva.notas) pushWrapped(lines, 'Notas', reserva.notas, ctx);
     lines.push(ctx.sep);
@@ -606,13 +610,17 @@ export function renderReservasDia(data: ThermalReservasDiaPayload, options: Ther
   return lines.join('\n');
 }
 
-/** "Motivo: ..." indentado y envuelto por palabras para no perder texto largo. */
-function pushWrapped(lines: string[], label: string, value: unknown, ctx: Ctx): void {
+/**
+ * "Motivo: ..." indentado y envuelto por palabras para no perder texto largo.
+ * Con `bold`, cada línea abre y cierra su negrilla: ninguna se corta a medias.
+ */
+function pushWrapped(lines: string[], label: string, value: unknown, ctx: Ctx, bold = false): void {
   // Se envuelve al ancho de la sangría MÁS profunda (la de continuación) para que
   // ninguna línea se pase del papel y no haya que truncar el texto.
   const partes = wrapWords(`${label}: ${text(value)}`, ctx.width - 4);
-  lines.push(`  ${partes[0]}`);
-  for (const parte of partes.slice(1)) lines.push(`    ${parte}`);
+  const marcar = (linea: string) => (bold ? escBold(true) + linea + escBold(false) : linea);
+  lines.push(marcar(`  ${partes[0]}`));
+  for (const parte of partes.slice(1)) lines.push(marcar(`    ${parte}`));
 }
 
 /** 'HH:MM[:SS]' (24h) → ' 7:00 PM' — ancho fijo de 8 para que las horas alineen. */

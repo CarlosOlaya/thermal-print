@@ -17,9 +17,11 @@ export declare function renderReciboAbono(data: ThermalReciboAbonoPayload, optio
 export declare function renderTomaInventario(data: ThermalTomaInventarioPayload, options?: ThermalRenderOptions): string;
 /**
  * Agenda de reservas de un día: la hoja de trabajo con la que el encargado
- * organiza las mesas. Cada reserva ocupa un bloque con hora, nombre, personas,
- * zona preferida y mesa asignada; el motivo y las notas solo salen si existen.
- * Cuando la reserva no tiene mesa, se imprime una raya para anotarla a mano.
+ * organiza las mesas. Cada reserva ocupa un bloque con hora, nombre, personas y
+ * mesa asignada, en negrilla porque es lo que se busca en la hoja. La zona
+ * preferida solo sale mientras no hay mesa (con mesa ya no orienta a nadie) y,
+ * en ese caso, la mesa se imprime como una raya para anotarla a mano. El motivo
+ * y las notas solo salen si existen. Quién imprime no sale (Carlos, 2026-11-28).
  */
 export declare function renderReservasDia(data: ThermalReservasDiaPayload, options?: ThermalRenderOptions): string;
 /** Desglose de retiros vigentes para el resumen de efectivo del cierre. */

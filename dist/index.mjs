@@ -3785,7 +3785,6 @@ function renderReservasDia(data, options = {}) {
   const rayaMesa = "_".repeat(Math.max(10, ctx.width - 10));
   lines.push(escBold(true) + center(fechaAgenda(data, ctx), ctx.width) + escBold(false));
   lines.push(`Impreso: ${formatDate(ctx.now, ctx.timezone)} ${formatTime(ctx.now, ctx.timezone)}`);
-  if (data.generado_por) lines.push(`Genera:  ${text(data.generado_por)}`);
   lines.push(ctx.sep2);
   if (!reservas.length) {
     lines.push("");
@@ -3801,10 +3800,13 @@ function renderReservasDia(data, options = {}) {
     const nombreMax = Math.max(6, ctx.width - hora.length - pers.length - 2);
     const nombre = text(reserva.nombre_cliente || reserva.nombre).toUpperCase().substring(0, nombreMax);
     lines.push(escBold(true) + leftRight(`${hora} ${nombre}`, pers, ctx.width) + escBold(false));
-    if (reserva.zona_preferida) {
-      pushWrapped(lines, "Zona preferida", reserva.zona_preferida, ctx);
+    const mesa = text(reserva.mesa || reserva.ubicacion);
+    if (mesa) {
+      pushWrapped(lines, "Mesa asignada", mesa, ctx, true);
+    } else {
+      if (reserva.zona_preferida) pushWrapped(lines, "Zona preferida", reserva.zona_preferida, ctx);
+      pushWrapped(lines, "Mesa asignada", rayaMesa, ctx);
     }
-    pushWrapped(lines, "Mesa asignada", text(reserva.mesa || reserva.ubicacion) || rayaMesa, ctx);
     if (reserva.motivo) pushWrapped(lines, "Motivo", reserva.motivo, ctx);
     if (reserva.notas) pushWrapped(lines, "Notas", reserva.notas, ctx);
     lines.push(ctx.sep);
@@ -3819,10 +3821,11 @@ function renderReservasDia(data, options = {}) {
   lines.push(footer(ctx.width, options.footer));
   return lines.join("\n");
 }
-function pushWrapped(lines, label, value, ctx) {
+function pushWrapped(lines, label, value, ctx, bold = false) {
   const partes = wrapWords(`${label}: ${text(value)}`, ctx.width - 4);
-  lines.push(`  ${partes[0]}`);
-  for (const parte of partes.slice(1)) lines.push(`    ${parte}`);
+  const marcar = (linea) => bold ? escBold(true) + linea + escBold(false) : linea;
+  lines.push(marcar(`  ${partes[0]}`));
+  for (const parte of partes.slice(1)) lines.push(marcar(`    ${parte}`));
 }
 function hora12(raw) {
   const [h, m] = String(raw ?? "").split(":");

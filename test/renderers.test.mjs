@@ -604,15 +604,19 @@ assert.doesNotMatch(tomaInventarioCiega, /3 kg/);
 const reservasPayload = {
   tenant_nombre: 'Crokanza',
   fecha: '2026-08-01',
-  generado_por: 'Niria',
+  // La API ya no lo manda; si un API viejo lo enviara, la hoja tampoco lo imprime.
+  generado_por: 'niria@crokanza.com',
   reservas: [
     {
       hora: '19:30:00', nombre_cliente: 'Carlos Olaya', personas: 4,
-      mesa: 'Terraza 2', zona_preferida: 'Terraza junto a la ventana principal',
+      mesa: 'Terraza 2', zona_preferida: 'Salon principal',
       motivo: 'Cumpleaños',
       notas: 'Traer la torta cuando terminen el plato fuerte, por favor',
     },
-    { hora: '08:00', nombre_cliente: 'Ana Maria Restrepo Villegas', personas: 2 },
+    {
+      hora: '08:00', nombre_cliente: 'Ana Maria Restrepo Villegas', personas: 2,
+      zona_preferida: 'Terraza junto a la ventana principal',
+    },
   ],
 };
 
@@ -626,12 +630,22 @@ for (const w of [32, 48]) {
   assert.match(agenda, / 7:30 PM/, `hora vespertina en 12h (${w} col)`);
   assert.match(agenda, / 8:00 AM/, `hora matutina en 12h (${w} col)`);
   assert.match(agenda, /4 pers/);
-  assert.match(agenda, /Zona preferida: Terraza\s+junto a la ventana\s+principal/);
-  assert.match(agenda, /Mesa asignada: Terraza 2/);
+  // Quién imprime no sale en la hoja (Carlos, 2026-11-28).
+  assert.doesNotMatch(agenda, /Genera:|niria@crokanza\.com/, `sin quien imprime (${w} col)`);
+  // Con mesa: la mesa va en negrilla y la zona preferida ya no sale.
+  assert.ok(
+    lineas.includes(`${escBold(true)}  Mesa asignada: Terraza 2${escBold(false)}`),
+    `mesa asignada en negrilla (${w} col)`,
+  );
+  assert.doesNotMatch(agenda, /Salon principal/, `sin zona cuando hay mesa (${w} col)`);
   assert.match(agenda, /Motivo: Cumpleanos/);
   assert.match(agenda, /Traer la torta/);
-  // Sin mesa asignada ⇒ raya en blanco para anotarla a mano.
+  // Sin mesa: la zona preferida orienta y la mesa es una raya en blanco, sin negrilla.
+  assert.match(agenda, /Zona preferida: Terraza\s+junto a la ventana\s+principal/);
   assert.match(agenda, /Mesa asignada:\s+_{10,}/, `raya de mesa ausente (${w} col)`);
+  const iRaya = lineas.findIndex((l) => l === '  Mesa asignada:');
+  assert.ok(iRaya > lineas.findIndex((l) => l.includes('Zona preferida:')), `la zona va antes de la raya (${w} col)`);
+  assert.ok(/^ {4}_{10,}$/.test(lineas[iRaya + 1]), `la raya sale sin negrilla (${w} col)`);
   assert.match(agenda, /Total reservas:\s+2/);
   assert.match(agenda, /Total personas:\s+6/);
 
@@ -651,11 +665,23 @@ for (const w of [32, 48]) {
   assert.equal(notas, `Notas: ${reservasPayload.reservas[0].notas}`, `notas partidas en ${w} col`);
 }
 
+// Una mesa de nombre largo se envuelve y cada línea abre y cierra su negrilla.
+const agendaMesaLarga = renderReservasDia({
+  tenant_nombre: 'Crokanza',
+  fecha: '2026-08-01',
+  reservas: [{ hora: '20:00', nombre_cliente: 'Luis', personas: 2, mesa: 'Terraza cubierta del segundo piso 14' }],
+}, { now, columns: 32 }).split('\n');
+const lineasMesaLarga = agendaMesaLarga.filter((l) => /Mesa asignada:|segundo piso|piso 14/.test(l));
+assert.ok(lineasMesaLarga.length > 1, 'la mesa larga se envuelve en 32 col');
+for (const l of lineasMesaLarga) {
+  assert.ok(l.startsWith(escBold(true)) && l.endsWith(escBold(false)), `negrilla cerrada en "${l}"`);
+}
+
 const agendaVacia = renderReservasDia({ tenant_nombre: 'Crokanza', fecha: '2026-08-01' }, { now, columns: 32 });
 assert.match(agendaVacia, /Sin reservas para este dia/);
 assert.doesNotMatch(agendaVacia, /Total reservas:/);
 
-console.log('OK — agenda de reservas (32/48 col, zona preferida y mesa asignada separadas)');
+console.log('OK — agenda de reservas (32/48 col, mesa en negrilla, zona solo sin mesa, sin quien imprime)');
 
 // ── Tirilla fiscal (documento electrónico DIAN): número, CUFE/CUDE y QR nativo ──
 const feTicket = {

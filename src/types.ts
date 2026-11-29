@@ -330,10 +330,16 @@ export interface ThermalReservaItem {
   nombre_cliente?: string;
   nombre?: string;
   personas?: number;
-  /** Mesa asignada. Si falta, la tirilla deja una raya para completarla a mano. */
+  /**
+   * Mesa asignada; sale en negrilla. Si falta, la tirilla deja una raya para
+   * completarla a mano.
+   */
   ubicacion?: string;
   mesa?: string;
-  /** Zona solicitada por el cliente; es una preferencia, no una asignación. */
+  /**
+   * Zona solicitada por el cliente; es una preferencia, no una asignación.
+   * Solo se imprime mientras la reserva no tiene mesa.
+   */
   zona_preferida?: string;
   /** Ocasión especial ya en texto legible ("Cumpleaños", "Aniversario", …) */
   motivo?: string;
@@ -342,8 +348,10 @@ export interface ThermalReservaItem {
 
 /**
  * Agenda de reservas de UN día: la hoja que el encargado imprime para que el
- * personal organice las mesas. El orden lo define quien arma el payload (la API
- * la envía por hora ascendente); el renderer no reordena.
+ * personal organice las mesas. Qué reservas entran y en qué orden lo decide
+ * quien arma el payload (la API las envía por hora ascendente y, si el día es
+ * hoy, sin las que ya pasaron); el renderer no filtra ni reordena. Quién
+ * imprime no viaja ni se imprime.
  */
 export interface ThermalReservasDiaPayload extends Record<string, unknown> {
   tenant_nombre?: string;
@@ -354,7 +362,6 @@ export interface ThermalReservasDiaPayload extends Record<string, unknown> {
   fecha?: string;
   /** Etiqueta legible del día; si falta, el renderer la arma desde `fecha` */
   fecha_legible?: string;
-  generado_por?: string;
   reservas?: ThermalReservaItem[];
 }
 
