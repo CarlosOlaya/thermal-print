@@ -2265,6 +2265,25 @@ function escPosParamCount(prefix, command) {
   return 0;
 }
 
+// src/renderers/opciones.ts
+function lineasOpciones(opciones, conRecargo = false) {
+  if (!Array.isArray(opciones)) return [];
+  const grupos = [];
+  for (const opcion of opciones) {
+    if (!opcion || typeof opcion !== "object") continue;
+    const { grupo, nombre, precio_extra } = opcion;
+    const limpio2 = sanitizeText(nombre ?? "").trim();
+    if (!limpio2) continue;
+    const extra = Number(precio_extra) || 0;
+    const texto2 = conRecargo && extra !== 0 ? `${limpio2} (${extra > 0 ? "+" : "-"}${formatMoney(Math.abs(extra))})` : limpio2;
+    const nombreGrupo = sanitizeText(grupo ?? "").trim();
+    const ultimo = grupos[grupos.length - 1];
+    if (ultimo && ultimo.grupo === nombreGrupo) ultimo.nombres.push(texto2);
+    else grupos.push({ grupo: nombreGrupo, nombres: [texto2] });
+  }
+  return grupos.map((g) => (g.grupo ? `${g.grupo}: ` : "") + g.nombres.join(", "));
+}
+
 // src/renderers/comanda.ts
 function wrap(text2, width) {
   const lines = [];
@@ -2341,9 +2360,21 @@ function render(payload, options, anulacion) {
       wrap(name, width - prefix.length).forEach((line, index) => {
         lines.push(bold((index === 0 ? prefix : continuation) + line));
       });
+      const indent = "      ";
+      for (const opcion of lineasOpciones(item.modificadores)) {
+        wrap("- " + opcion, width - indent.length - 2).forEach((line, index) => {
+          lines.push(indent + (index === 0 ? "" : "  ") + line);
+        });
+      }
       if (item.comentario) {
-        const indent = "      ";
-        for (const line of wrap("> " + sanitizeText(item.comentario), width - indent.length)) lines.push(indent + line);
+        const nota = sanitizeText(item.comentario);
+        if (anulacion) {
+          for (const line of wrap("> " + nota, width - indent.length)) lines.push(indent + line);
+        } else {
+          wrap("NOTA: " + nota, width - indent.length).forEach((line, index) => {
+            lines.push(indent + (index === 0 ? bold("NOTA:") + line.slice("NOTA:".length) : line));
+          });
+        }
       }
       lines.push("");
     }
@@ -3877,6 +3908,12 @@ function renderItem(lines, item, ctx, nameKey, renderOperationalComments) {
     lines.push(`${String(qty).padStart(3, " ")}  ${name.substring(0, 22).padEnd(22, " ")} ${rightPadMoney(formatMoney(unit), 8)} ${rightPadMoney(`$${formatMoney(net)}`, 8)}`);
   } else {
     lines.push(itemRow(qty, name, money(net), ctx.width));
+  }
+  const sangria = ctx.width >= 42 ? "      " : "   ";
+  for (const opcion of lineasOpciones(item.modificadores, true)) {
+    wrapWords(opcion, ctx.width - sangria.length - 2).forEach((linea, indice) => {
+      lines.push(sangria + (indice === 0 ? "" : "  ") + linea);
+    });
   }
   if (item.es_cortesia) lines.push("      ** CORTESIA **");
   if (descAmount > 0) lines.push(`      ${descPct > 0 ? `Dcto -${descPct}% (-${money(descAmount)})` : `Dcto (-${money(descAmount)})`}`);

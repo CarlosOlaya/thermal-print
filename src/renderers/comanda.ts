@@ -1,6 +1,7 @@
 import { escBold, escFontSize } from '../escpos';
 import type { ThermalComandaItem, ThermalComandaPayload, ThermalRenderOptions } from '../types';
 import { center, clampColumns, formatDate, formatTime, sanitizeText } from '../utils';
+import { lineasOpciones } from './opciones';
 
 function wrap(text: string, width: number): string[] {
   const lines: string[] = [];
@@ -86,9 +87,25 @@ function render(payload: ThermalComandaPayload, options: ThermalRenderOptions, a
       wrap(name, width - prefix.length).forEach((line, index) => {
         lines.push(bold((index === 0 ? prefix : continuation) + line));
       });
+      const indent = '      ';
+      // Lo elegido en el selector va en lista, una línea por grupo; lo que se
+      // parte sigue con sangría para que no se confunda con la opción siguiente.
+      for (const opcion of lineasOpciones(item.modificadores)) {
+        wrap('- ' + opcion, width - indent.length - 2).forEach((line, index) => {
+          lines.push(indent + (index === 0 ? '' : '  ') + line);
+        });
+      }
       if (item.comentario) {
-        const indent = '      ';
-        for (const line of wrap('> ' + sanitizeText(item.comentario), width - indent.length)) lines.push(indent + line);
+        const nota = sanitizeText(item.comentario);
+        if (anulacion) {
+          for (const line of wrap('> ' + nota, width - indent.length)) lines.push(indent + line);
+        } else {
+          // La nota escrita a mano va al final y con rótulo: en papel no hay
+          // cursiva, así que se distingue de las opciones por el lugar y el «NOTA:».
+          wrap('NOTA: ' + nota, width - indent.length).forEach((line, index) => {
+            lines.push(indent + (index === 0 ? bold('NOTA:') + line.slice('NOTA:'.length) : line));
+          });
+        }
       }
       lines.push('');
     }

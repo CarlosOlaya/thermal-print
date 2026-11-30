@@ -327,6 +327,90 @@ const comandaFlat = renderComanda({
 assert.match(comandaFlat, /COMANDA #15 \| COCINA/);
 assert.match(comandaFlat, /CANT  PRODUCTO/);
 
+// Opciones del plato en lista, una línea por grupo; la nota al final con «NOTA:».
+const conOpciones = {
+  comanda: 16, mesa_nombre: 'Mesa 4', mesero: 'Laura', area: 'cocina',
+  items: [
+    {
+      nombre: 'Baby beef', cantidad: 1, comentario: 'sin sal',
+      modificadores: [{ grupo: 'Término', nombre: 'Medio' }, { grupo: 'Acompañante', nombre: 'Papa criolla' }],
+    },
+    {
+      nombre: 'Hamburguesa clásica', cantidad: 2,
+      modificadores: [
+        { grupo: 'Término', nombre: 'Tres cuartos' },
+        { grupo: 'Extras', nombre: 'Tocineta', precio_extra: 3000 },
+        { grupo: 'Extras', nombre: 'Queso doble crema de la casa', precio_extra: 2500 },
+      ],
+    },
+    { nombre: 'Papas', cantidad: 1 },
+  ],
+};
+for (const columns of [32, 48]) {
+  for (const [comandaFontSize, escSize] of [['normal', 1], ['grande', 2], ['extra_grande', 4]]) {
+    const text = renderComanda(conOpciones, { columns, now, comandaFontSize });
+    const plain = text.replaceAll(escBold(true), '').replaceAll(escBold(false), '')
+      .replaceAll(escFontSize(escSize), '').replaceAll(escFontSize(1), '');
+    for (const line of plain.split('\n')) {
+      assert.ok(line.length <= columns / (escSize === 4 ? 2 : 1), JSON.stringify(line));
+    }
+    const joined = plain.replace(/\s/g, '');
+    assert.ok(joined.includes('-Termino:Medio'), 'la opción va en lista con su grupo');
+    assert.ok(joined.includes('-Acompanante:Papacriolla'));
+    assert.ok(joined.includes('-Extras:Tocineta,Quesodoblecremadelacasa'), 'las opciones del mismo grupo van juntas');
+    assert.ok(!joined.includes('3.000'), 'la cocina no ve recargos');
+    // Orden: el plato, sus opciones y al final la nota
+    assert.ok(joined.indexOf('BABYBEEF') < joined.indexOf('-Termino:Medio'));
+    assert.ok(joined.indexOf('-Acompanante:Papacriolla') < joined.indexOf('NOTA:sinsal'));
+    assert.ok(joined.indexOf('NOTA:sinsal') < joined.indexOf('HAMBURGUESACLASICA'));
+    assert.ok(text.includes(`${escBold(true)}NOTA:${escBold(false)} sin`), 'el rótulo de la nota va en negrilla');
+  }
+}
+// Una opción larga se parte con sangría, sin confundirse con la siguiente
+const angosta = renderComanda(conOpciones, { columns: 32, now }).split('\n');
+const inicio = angosta.findIndex((l) => l.includes('- Extras: Tocineta'));
+assert.ok(inicio > 0 && angosta[inicio + 1].startsWith('        '), JSON.stringify(angosta.slice(inicio, inicio + 2)));
+// Comanda unificada: las opciones viajan dentro de cada sección
+const unificadaConOpciones = renderComanda({
+  comanda: 17, mesa_nombre: 'Mesa 4', mesero: 'Laura',
+  secciones: [{ area: 'bar', items: [{ nombre: 'Jugo', cantidad: 2, modificadores: [{ grupo: 'Sabor', nombre: 'Maracuyá' }] }] }],
+}, { now, columns: 48 });
+assert.match(unificadaConOpciones, /\* BAR \*[\s\S]*JUGO[\s\S]*- Sabor: Maracuya/);
+// La anulación conserva su motivo como antes, sin «NOTA:»
+const anulacionConMotivo = renderComanda({
+  comanda: 18, mesa_nombre: 'Mesa 4', mesero: 'Laura', area: 'cocina', tipo_comanda: 'anulacion', motivo: 'Se equivocaron',
+  items: [{ nombre: 'Baby beef', cantidad: -1, comentario: 'ANULADO: Se equivocaron' }],
+}, { now, columns: 48 });
+assert.match(anulacionConMotivo, /> ANULADO: Se equivocaron/);
+assert.doesNotMatch(anulacionConMotivo, /NOTA:/);
+// Sin opciones ni nota, el plato sale igual que siempre
+assert.ok(!renderComanda({ comanda: 19, area: 'cocina', items: [{ nombre: 'Papas', cantidad: 1 }] }, { now, columns: 48 }).includes('NOTA:'));
+
+// Pre-cuenta: las opciones bajo el plato con su recargo entre paréntesis; la nota de cocina no sale
+for (const columns of [32, 48]) {
+  const verificacion = renderPrecuenta({
+    tenant_nombre: 'Crokanza', mesa_nombre: 'Mesa 4', mesero: 'Laura',
+    items: [
+      {
+        nombre: 'Hamburguesa clásica', cantidad: 2, precio_unitario: 28000, comentario: 'sin cebolla',
+        modificadores: [
+          { grupo: 'Término', nombre: 'Tres cuartos', precio_extra: 0 },
+          { grupo: 'Extras', nombre: 'Tocineta', precio_extra: 3000 },
+        ],
+      },
+      { nombre: 'Limonada', cantidad: 1, precio_unitario: 9000 },
+    ],
+    subtotal: 65000, total: 65000, propina_sugerida: 6500,
+  }, { columns, now });
+  const lineas = verificacion.split('\n');
+  for (const line of lineas) assert.ok(line.replaceAll(escBold(true), '').replaceAll(escBold(false), '').length <= columns, JSON.stringify(line));
+  const plato = lineas.findIndex((l) => /Hamburguesa/.test(l));
+  assert.match(lineas[plato + 1], /^ +Termino: Tres cuartos$/);
+  assert.match(lineas[plato + 2], /^ +Extras: Tocineta \(\+3\.000\)$/);
+  assert.match(lineas[plato + 3], /Limonada/, 'el plato sin opciones no cambia');
+  assert.doesNotMatch(verificacion, /sin cebolla/);
+}
+
 const comandaLarga = {
   comanda: 128,
   area: 'Cocina terraza principal',
@@ -440,7 +524,7 @@ const comandaSucia = renderComanda({
 }, { now, columns: 48 });
 assert.ok(!/[\x1B\x1D][p@V]/.test(comandaSucia), 'ningun valor trae ESC p, ESC @ ni GS V');
 assert.ok(comandaSucia.includes(`${escBold(true)}Cliente: Luisp0dd${escBold(false)}`), 'la negrilla del renderer sigue');
-assert.match(comandaSucia, /> sin salVp1dd$/m, 'queda el texto imprimible; se van solo los controles');
+assert.ok(comandaSucia.includes(`${escBold(true)}NOTA:${escBold(false)} sin salVp1dd`), 'queda el texto imprimible; se van solo los controles');
 const bytesSucios = Array.from(textToEscPosBytes(comandaSucia));
 const secuencias = (a, b) => bytesSucios.filter((byte, i) => byte === a && bytesSucios[i + 1] === b).length;
 assert.equal(secuencias(0x1b, 0x70), 0, 'sin pulso del cajon');

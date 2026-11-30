@@ -12,11 +12,24 @@ export interface ThermalRenderOptions {
      */
     datosEntregaAparte?: boolean;
 }
+/**
+ * Opción de modificador elegida para un plato (ej. «Término: Medio»). Viaja
+ * aparte de la nota: la cocina la lee en lista y la nota queda al final.
+ */
+export interface ThermalOpcionItem {
+    grupo?: string | null;
+    nombre: string;
+    /** Recargo por unidad. La cuenta del cliente lo muestra entre paréntesis: ya va dentro del precio. */
+    precio_extra?: number;
+}
 export interface ThermalComandaItem {
     nombre?: string;
     producto?: string;
     cantidad?: number;
+    /** Nota escrita a mano para el plato (sin cebolla, bien caliente…). */
     comentario?: string;
+    /** Opciones elegidas, en el orden del selector. Se imprimen antes de la nota. */
+    modificadores?: ThermalOpcionItem[];
 }
 export interface ThermalComandaSeccion {
     area?: string;

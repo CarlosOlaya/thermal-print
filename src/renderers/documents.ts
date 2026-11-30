@@ -1,4 +1,5 @@
 import { escBold, qrFilaMarker } from '../escpos';
+import { lineasOpciones } from './opciones';
 import { qrsDeEntrega } from './qr-entrega';
 import { receiptContactLines, receiptCustomerLines, receiptDetailsLines } from './receipt-header';
 import type {
@@ -673,6 +674,14 @@ function renderItem(lines: string[], item: Row, ctx: Ctx, nameKey: string, rende
   } else {
     // Una sola fila: cant · nombre · total (ahorra papel).
     lines.push(itemRow(qty, name, money(net), ctx.width));
+  }
+  // Opciones elegidas bajo el plato, con su recargo entre paréntesis: el precio
+  // de la fila ya lo incluye y así el cliente ve por qué cambió.
+  const sangria = ctx.width >= 42 ? '      ' : '   ';
+  for (const opcion of lineasOpciones(item.modificadores, true)) {
+    wrapWords(opcion, ctx.width - sangria.length - 2).forEach((linea, indice) => {
+      lines.push(sangria + (indice === 0 ? '' : '  ') + linea);
+    });
   }
 
   if (item.es_cortesia) lines.push('      ** CORTESIA **');
