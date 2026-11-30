@@ -1,7 +1,7 @@
 import { escBold, escFontSize } from '../escpos';
 import type { ThermalComandaItem, ThermalComandaPayload, ThermalRenderOptions } from '../types';
 import { center, clampColumns, formatDate, formatTime, sanitizeText } from '../utils';
-import { lineasOpciones } from './opciones';
+import { lineasColgantes, lineasOpciones } from './opciones';
 
 function wrap(text: string, width: number): string[] {
   const lines: string[] = [];
@@ -91,9 +91,7 @@ function render(payload: ThermalComandaPayload, options: ThermalRenderOptions, a
       // Lo elegido en el selector va en lista, una línea por grupo; lo que se
       // parte sigue con sangría para que no se confunda con la opción siguiente.
       for (const opcion of lineasOpciones(item.modificadores)) {
-        wrap('- ' + opcion, width - indent.length - 2).forEach((line, index) => {
-          lines.push(indent + (index === 0 ? '' : '  ') + line);
-        });
+        for (const line of lineasColgantes('- ' + opcion, width - indent.length, wrap)) lines.push(indent + line);
       }
       if (item.comentario) {
         const nota = sanitizeText(item.comentario);

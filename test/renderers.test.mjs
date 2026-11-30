@@ -370,6 +370,14 @@ for (const columns of [32, 48]) {
 const angosta = renderComanda(conOpciones, { columns: 32, now }).split('\n');
 const inicio = angosta.findIndex((l) => l.includes('- Extras: Tocineta'));
 assert.ok(inicio > 0 && angosta[inicio + 1].startsWith('        '), JSON.stringify(angosta.slice(inicio, inicio + 2)));
+// La primera línea de la opción usa todo el ancho: solo lo que sigue entra dos espacios
+const justa = renderComanda({ comanda: 20, area: 'cocina', items: [{ nombre: 'Baby beef', cantidad: 1,
+  modificadores: [{ grupo: 'Acompañante', nombre: 'Papa cocida' }] }] }, { columns: 32, now }).split('\n');
+assert.ok(justa.includes('      - Acompanante: Papa cocida'), JSON.stringify(justa));
+const precuentaJusta = renderPrecuenta({ tenant_nombre: 'Crokanza', mesa_nombre: 'Mesa 4', mesero: 'Laura',
+  items: [{ nombre: 'Baby beef', cantidad: 1, precio_unitario: 42000, modificadores: [{ grupo: 'Acompañante', nombre: 'Patacón y hogao' }] }],
+  subtotal: 42000, total: 42000 }, { columns: 32, now }).split('\n');
+assert.ok(precuentaJusta.includes('   Acompanante: Patacon y hogao'), JSON.stringify(precuentaJusta));
 // Comanda unificada: las opciones viajan dentro de cada sección
 const unificadaConOpciones = renderComanda({
   comanda: 17, mesa_nombre: 'Mesa 4', mesero: 'Laura',

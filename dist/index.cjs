@@ -2340,6 +2340,12 @@ function lineasOpciones(opciones, conRecargo = false) {
   }
   return grupos.map((g) => (g.grupo ? `${g.grupo}: ` : "") + g.nombres.join(", "));
 }
+function lineasColgantes(texto2, ancho, partir) {
+  const limpio2 = texto2.replace(/\s+/g, " ").trim();
+  const primera = partir(limpio2, ancho)[0] ?? "";
+  const resto = limpio2.slice(primera.length).trim();
+  return resto ? [primera, ...partir(resto, ancho - 2).map((linea) => "  " + linea)] : [primera];
+}
 
 // src/renderers/comanda.ts
 function wrap(text2, width) {
@@ -2419,9 +2425,7 @@ function render(payload, options, anulacion) {
       });
       const indent = "      ";
       for (const opcion of lineasOpciones(item.modificadores)) {
-        wrap("- " + opcion, width - indent.length - 2).forEach((line, index) => {
-          lines.push(indent + (index === 0 ? "" : "  ") + line);
-        });
+        for (const line of lineasColgantes("- " + opcion, width - indent.length, wrap)) lines.push(indent + line);
       }
       if (item.comentario) {
         const nota = sanitizeText(item.comentario);
@@ -3968,9 +3972,7 @@ function renderItem(lines, item, ctx, nameKey, renderOperationalComments) {
   }
   const sangria = ctx.width >= 42 ? "      " : "   ";
   for (const opcion of lineasOpciones(item.modificadores, true)) {
-    wrapWords(opcion, ctx.width - sangria.length - 2).forEach((linea, indice) => {
-      lines.push(sangria + (indice === 0 ? "" : "  ") + linea);
-    });
+    for (const linea of lineasColgantes(opcion, ctx.width - sangria.length, wrapWords)) lines.push(sangria + linea);
   }
   if (item.es_cortesia) lines.push("      ** CORTESIA **");
   if (descAmount > 0) lines.push(`      ${descPct > 0 ? `Dcto -${descPct}% (-${money(descAmount)})` : `Dcto (-${money(descAmount)})`}`);

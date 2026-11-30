@@ -26,3 +26,19 @@ export function lineasOpciones(opciones: unknown, conRecargo = false): string[] 
   }
   return grupos.map((g) => (g.grupo ? `${g.grupo}: ` : '') + g.nombres.join(', '));
 }
+
+/**
+ * Parte una opción con sangría colgante: la primera línea usa todo el ancho y
+ * las siguientes entran dos espacios, para no confundirse con la opción de
+ * abajo. `partir` es el ajuste de líneas del documento que la imprime.
+ */
+export function lineasColgantes(
+  texto: string,
+  ancho: number,
+  partir: (texto: string, ancho: number) => string[],
+): string[] {
+  const limpio = texto.replace(/\s+/g, ' ').trim();
+  const primera = partir(limpio, ancho)[0] ?? '';
+  const resto = limpio.slice(primera.length).trim();
+  return resto ? [primera, ...partir(resto, ancho - 2).map((linea) => '  ' + linea)] : [primera];
+}
