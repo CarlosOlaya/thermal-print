@@ -33,7 +33,7 @@ import {
 
 const now = new Date('2026-05-27T15:30:00Z');
 
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   for (const estado of ['pendiente', 'pagada', 'anulada', 'reversada']) {
     const texto = renderCompra({
       numero: 'C-0042', empresa_nombre: 'Recicladora', empresa_nit: '900123',
@@ -78,7 +78,7 @@ assert.deepEqual(conLogo.slice(25), textToEscPosBytes(textoConNombre.trimStart()
 assert.deepEqual(textToEscPosBytes(textoConNombre, { cut: true, logo: { ...logo, height: 3 } }), sinLogo);
 
 const logoCompleto = { widthBytes: 18, height: 80, data: Buffer.alloc(18 * 80, 0xff).toString('base64') };
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   const receipts = [
     renderFactura({ nombre_negocio: 'BRASA', tenant_nombre: 'BRASA', items: [], total: 1000 }, { columns, now }),
     renderPrecuenta({ tenant_nombre: 'BRASA' }, { columns, now }),
@@ -121,7 +121,7 @@ assert.deepEqual(textToEscPosBytes(textoConNombre, { cut: true, logo: { ...logo,
 const conBordesBlancos = { ...logo, height: 4, data: Buffer.from([0, 0x80, 0x1b, 0]).toString('base64') };
 assert.deepEqual(textToEscPosBytes(textoConNombre, { cut: true, logo: conBordesBlancos }), conLogo);
 
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   const datos = {
     tenant_nombre: 'BRASA', telefono: '+57 300 111 2233',
     direccion: 'Carrera 15 # 12-75, entrada por la Avenida Principal',
@@ -136,7 +136,7 @@ for (const columns of [32, 48]) {
     assert.match(lines.map(line => line.trim()).join(' '), /Carrera 15 # 12-75, entrada por la Avenida Principal/);
     const hora = lines.find(line => line.includes('Hora:'));
     const mesa = lines.find(line => line.startsWith('Salon 12'));
-    const columna = columns === 32 ? 12 : 25;
+    const columna = columns === 32 ? 12 : columns === 42 ? 19 : 25;
     assert.equal(hora?.indexOf('Hora:'), columna);
     assert.equal(mesa?.indexOf('Mesero:'), columna);
     assert.ok(mesa?.endsWith('Mesero: Juan Ramirez'));
@@ -149,7 +149,7 @@ for (const columns of [32, 48]) {
   assert.match(verificacion, /SUBTOTAL: +\$321\.100\nSERVICIO SUGERIDO \(10%\): +\$32\.110\n\x1bE\x01TOTAL \+ SERVICIO: +\$353\.210\x1bE\x00/);
 }
 
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   const cliente = {
     nombre: 'Ana Maria Perez de la Torre',
     telefono: '3104567890',
@@ -185,7 +185,7 @@ for (const columns of [32, 48]) {
 }
 
 // QR del domiciliario: ruta en Maps y chat del cliente, los dos en la misma fila.
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   const base = {
     tenant_nombre: 'BRASA',
     mesa_nombre: 'Domicilio 3',
@@ -346,7 +346,7 @@ const conOpciones = {
     { nombre: 'Papas', cantidad: 1 },
   ],
 };
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   for (const [comandaFontSize, escSize] of [['normal', 1], ['grande', 2], ['extra_grande', 4]]) {
     const text = renderComanda(conOpciones, { columns, now, comandaFontSize });
     const plain = text.replaceAll(escBold(true), '').replaceAll(escBold(false), '')
@@ -395,7 +395,7 @@ assert.doesNotMatch(anulacionConMotivo, /NOTA:/);
 assert.ok(!renderComanda({ comanda: 19, area: 'cocina', items: [{ nombre: 'Papas', cantidad: 1 }] }, { now, columns: 48 }).includes('NOTA:'));
 
 // Pre-cuenta: las opciones bajo el plato con su recargo entre paréntesis; la nota de cocina no sale
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   const verificacion = renderPrecuenta({
     tenant_nombre: 'Crokanza', mesa_nombre: 'Mesa 4', mesero: 'Laura',
     items: [
@@ -433,7 +433,7 @@ const comandaLarga = {
     comentario: 'Sin cebolla. Salsa aparte. ' + 'abcdefghijklmnopqrstuvxyz'.repeat(2),
   }],
 };
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   for (const [comandaFontSize, escSize] of [['normal', 1], ['grande', 2], ['extra_grande', 4]]) {
     for (const pedido of [
       comandaLarga,
@@ -712,7 +712,7 @@ const reservasPayload = {
   ],
 };
 
-for (const w of [32, 48]) {
+for (const w of [32, 42, 48]) {
   const agenda = renderReservasDia(reservasPayload, { now, columns: w });
   const lineas = agenda.split('\n');
 
@@ -733,7 +733,7 @@ for (const w of [32, 48]) {
   assert.match(agenda, /Motivo: Cumpleanos/);
   assert.match(agenda, /Traer la torta/);
   // Sin mesa: la zona preferida orienta y la mesa es una raya en blanco, sin negrilla.
-  assert.match(agenda, /Zona preferida: Terraza\s+junto a la ventana\s+principal/);
+  assert.match(agenda, /Zona preferida: Terraza\s+junto\s+a\s+la\s+ventana\s+principal/);
   assert.match(agenda, /Mesa asignada:\s+_{10,}/, `raya de mesa ausente (${w} col)`);
   const iRaya = lineas.findIndex((l) => l === '  Mesa asignada:');
   assert.ok(iRaya > lineas.findIndex((l) => l.includes('Zona preferida:')), `la zona va antes de la raya (${w} col)`);
@@ -787,7 +787,7 @@ const feTicket = {
   qr: 'NumFac: EPOS855848\nQRCode: https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=abc',
   url: 'https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=abc',
 };
-for (const w of [32, 48]) {
+for (const w of [32, 42, 48]) {
   const fiscal = renderFactura({
     tenant_nombre: 'Restaurante Prueba', nit: '900559088-2', numero_factura: 'PED-00064',
     items: [{ cantidad: 1, nombre: 'Alitas', precio_unitario: 27900 }],
@@ -861,14 +861,15 @@ for (const w of [32, 48]) {
     ],
   };
   const sinControl = (texto) => texto.replace(/\x1b./g, '').replace(/[\x00-\x09\x0b-\x1f]/g, '');
-  for (const w of [32, 48]) {
+  for (const w of [32, 42, 48]) {
     const mixta = renderFactura({ ...venta, fe: { ...feTicket, impuestos } }, { now, columns: w });
     const filas = mixta.split('\n');
-    for (const fila of esperado[w]) {
+    for (const fila of esperado[w] ?? []) {
       assert.ok(filas.includes(fila), `falta la fila del desglose (${w} col): «${fila}»`);
     }
     // La tabla va pegada: subtotal, tabla, total de impuestos y total del pedido, sin rayas ni blancos.
-    const desde = filas.indexOf(esperado[w].find(f => f.startsWith('SUBTOTAL')));
+    const desde = filas.findIndex(f => f.startsWith('SUBTOTAL'));
+    assert.ok(desde >= 0);
     assert.match(filas[desde + 1], /^IMPUESTOS/, `la tabla no sigue al subtotal (${w} col)`);
     assert.match(filas[desde + 6], /^TOTAL IMPUESTOS:/, `el total de impuestos no cierra la tabla (${w} col)`);
     assert.match(filas[desde + 7], /TOTAL PEDIDO:/, `el total del pedido no sigue a la tabla (${w} col)`);
@@ -906,7 +907,7 @@ for (const w of [32, 48]) {
 // ── Impuesto discriminado (INC/IVA) ────────────────────────────────────────
 // El precio de carta YA lo incluye (Art. 512-9 ET): la tirilla lo SEPARA, no
 // lo suma. El total tiene que quedar igualito al que pagó el comensal.
-for (const w of [32, 48]) {
+for (const w of [32, 42, 48]) {
   const conInc = renderFactura({
     tenant_nombre: 'Restaurante Prueba', numero_factura: 'PED-00065',
     items: [{ cantidad: 1, nombre: 'Alitas', precio_unitario: 27900 }],
@@ -990,7 +991,7 @@ const feSinImpuesto = renderFactura({
 assert.doesNotMatch(feSinImpuesto, /BASE GRAVABLE|IMPOCONSUMO/);
 
 // Sin `fe`: la tirilla sigue siendo de control interno (retrocompatible)
-for (const w of [32, 48]) {
+for (const w of [32, 42, 48]) {
   const noFiscal = renderFactura({
     tenant_nombre: 'Restaurante', numero_factura: 'PED-1', items: [], total: 0,
   }, { now, columns: w });
@@ -1004,13 +1005,42 @@ for (const w of [32, 48]) {
   assert.doesNotMatch(noFiscal, /CUDE:|CUFE:/);
 }
 
+// La SAT de 42 caracteres partía TOTAL, los separadores y el importe del pedido.
+{
+  const pedido = {
+    tenant_nombre: 'Restaurante Foodly', numero_factura: 'PED-00012',
+    mesa_nombre: 'Autoservicio 1', mesero: 'Nombre de prueba',
+    items: [
+      { cantidad: 200, nombre: 'Menu de Evento', precio_unitario: 26000 },
+      { cantidad: 200, nombre: 'Bebida de Evento', precio_unitario: 2700 },
+    ],
+    total: 5740000, subtotal: 5740000, metodo_pago: 'credito',
+  };
+  for (const render of [renderFactura, renderPrecuenta]) {
+    const tirilla = render(pedido, { now, columns: 42 });
+    const plano = tirilla.replace(/\x1bE[\x00\x01]|\x1f/g, '');
+    assert.ok(plano.split('\n').every(l => l.length <= 42));
+    assert.match(plano, /^CANT +PRODUCTO +V\.UNI +TOTAL$/m);
+    assert.match(plano, /^200 +Menu de Evento +26\.000 +\$?5\.200\.000$/m);
+    assert.match(plano, /^200 +Bebida de Evento +2\.700 +\$?540\.000$/m);
+    assert.match(plano, /^(TOTAL PEDIDO|SUBTOTAL): +\$ ?5\.740\.000$/m);
+    assert.ok(plano.split('\n').includes('-'.repeat(42)));
+    assert.match(tirilla, /\n{5}$/);
+  }
+  const anchoLogo = { widthBytes: 18, height: 1, data: Buffer.alloc(18, 255).toString('base64'), escala: 400, columns: 42 };
+  const bytes = Buffer.from(textToEscPosBytes('Logo\n', { logo: anchoLogo }));
+  const comando = bytes.indexOf(Buffer.from([0x1d, 0x76, 0x30, 0]));
+  assert.ok(comando >= 0);
+  assert.equal(bytes.readUInt16LE(comando + 4) * 8, 504, 'el logo cabe en el cabezal de 42 columnas');
+}
+
 // ── Denominación legal larga (art. 19 num. 1 Res. 000165/2023) ─────────────
 // Son 86 caracteres: no cabe ni en 80mm. Debe envolverse por PALABRAS y quedar
 // reconstruible letra por letra — si la impresora la parte a su antojo, el
 // documento queda mal denominado.
 const DENOMINACION_POS =
   'DOCUMENTO EQUIVALENTE ELECTRONICO TIQUETE DE MAQUINA REGISTRADORA CON SISTEMA P.O.S.';
-for (const w of [32, 48]) {
+for (const w of [32, 42, 48]) {
   const largo = renderFactura({
     tenant_nombre: 'Restaurante Prueba', numero_factura: 'PED-00073',
     items: [], subtotal: 0, total: 0, metodo_pago: 'efectivo',
@@ -1048,7 +1078,7 @@ const itemsFela5 = [
   { cantidad: 7, nombre: 'Gesha 250 Gramos', precio_unitario: 45000, descuento_porcentaje: 22, descuento_monto: 70000, codigo: '5b35eb70', unidad: 'UND' },
 ];
 const sinNegrilla = (texto) => texto.split(escBold(true)).join('').split(escBold(false)).join('');
-for (const w of [32, 48]) {
+for (const w of [32, 42, 48]) {
   const t = renderFactura({
     tenant_nombre: 'Coffee Lab La Alejandría', nit: '1104869101', numero_factura: 'PED-00004',
     items: itemsFela5, subtotal: 443000, total: 443000,
@@ -1130,7 +1160,7 @@ const pedidoEfectivo = {
   subtotal: 38000, propina: 3800, total: 41800, metodo_pago: 'efectivo',
   pagos: [{ metodo: 'efectivo', monto: 38000, propina: 3800 }],
 };
-for (const w of [32, 48]) {
+for (const w of [32, 42, 48]) {
   const conCambio = renderFactura({ ...pedidoEfectivo, efectivo_recibido: 50000, cambio: 8200 }, { now, columns: w });
   const lineas = conCambio.split('\n');
   const recibido = lineas.findIndex((l) => /^EFECTIVO RECIBIDO: +\$50\.000$/.test(l));
@@ -1216,7 +1246,7 @@ const escenariosRayas = {
   'sin items ni pagos': { tenant_nombre: 'Restaurante', numero_factura: 'PED-2', items: [], total: 0 },
 };
 for (const [nombre, payload] of Object.entries(escenariosRayas)) {
-  for (const w of [32, 48]) {
+  for (const w of [32, 42, 48]) {
     const lineas = renderFactura(payload, { now, columns: w }).split('\n');
     for (let i = 1; i < lineas.length; i++) {
       assert.ok(!(esRaya(lineas[i - 1]) && esRaya(lineas[i])), `rayas pegadas en "${nombre}" (${w} col), linea ${i}`);
@@ -1258,7 +1288,7 @@ assert.match(dividido, /Total metodo: +\$22\.000/);
 // El avance de papel va SIEMPRE al final: con FE el pie de marca se omite y sin
 // su avance la cuchilla cortaba sobre el software, su NIT y el agradecimiento.
 for (const payload of [tirillaFoto, pedidoEfectivo]) {
-  for (const w of [32, 48]) {
+  for (const w of [32, 42, 48]) {
     assert.match(renderFactura(payload, { now, columns: w }), /\n{5}$/, `sin avance al corte (${w} col)`);
   }
 }
@@ -1271,7 +1301,7 @@ assert.deepEqual(cierreFiscal.slice(iGracias + 1), ['', '', '', '', ''], 'tras e
 // donde quiera (en 58mm el pie dejaba "co" solo y el software salía "Solucione / s").
 const sinMarcas = (t) => t.split(escBold(true)).join('').split(escBold(false)).join('');
 for (const [nombre, payload] of Object.entries(escenariosRayas)) {
-  for (const w of [32, 48]) {
+  for (const w of [32, 42, 48]) {
     for (const linea of sinMarcas(renderFactura(payload, { now, columns: w })).split('\n')) {
       if (linea.includes('\x1E')) continue; // el QR es un bloque nativo, no una línea de texto
       assert.ok(linea.length <= w, `linea de ${linea.length} > ${w} col en "${nombre}": "${linea}"`);
@@ -1365,7 +1395,7 @@ const relevoCierre = {
   num_facturas_cerradas: 4,
   relevo: { recibido_por_nombre: 'Luis Gomez', retiro_monto: 75000, retiro_concepto: 'Consignacion banco', efectivo_entregado: 50000 },
 };
-for (const w of [32, 48]) {
+for (const w of [32, 42, 48]) {
   const crudo = renderCierreCaja(relevoCierre, { now, columns: w });
   const plano = sinMarcas(crudo);
   const lineas = plano.split('\n');
@@ -1450,7 +1480,7 @@ const retirosCaja = {
   ],
   reversados: [{ concepto: 'Duplicado revertido', monto: 20_000, estado: 'reversado' }],
 };
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   const options = { now, columns };
   const retiroManual = {
     retiros_caja: retirosCaja, efectivo_esperado: 100_000, efectivo_contado: 100_000,
@@ -1499,7 +1529,7 @@ const fiado = {
   pagos: [{ metodo: 'credito', monto: 12000 }],
   credito: { monto: 12000, vencimiento: '2026-10-25', saldo_cliente: 1250000 },
 };
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   const t = renderFactura(fiado, { now, columns });
   const plano = sinMarcas(t);
   assert.match(plano, /^A CREDITO: +\$12\.000$/m, `bloque de credito (${columns} col)`);
@@ -1528,7 +1558,7 @@ const recibo = {
   saldo_a_favor: 0,
   recibido_por: 'Carlos',
 };
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   const r = sinMarcas(renderReciboAbono(recibo, { now, columns }));
   assert.match(r, /RECIBO DE ABONO/);
   assert.match(r, /RC-000123/);
@@ -1560,7 +1590,7 @@ const cierreConCartera = {
     num_abonos: 3,
   },
 };
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   const t = sinMarcas(renderCierreCaja(cierreConCartera, { now, columns }));
   assert.match(t, /^RECAUDO DE CARTERA$/m);
   assert.match(t, /^ {2}Nequi: +\$20\.000$/m);
@@ -1700,7 +1730,7 @@ const bonoQr = {
     tope: 86000, donde: ['Siracha', 'Diverso', 'Don Parrilla'],
   }],
 };
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   const t = renderFactura({ ...pedidoEfectivo, bono_qr: bonoQr }, { now, columns });
   const plano = sinMarcas(t);
   assert.ok(t.includes(qrMarker(bonoQr.url, columns >= 42 ? 7 : 5)), `el QR lleva la pagina del bono (${columns} col)`);
@@ -1764,7 +1794,7 @@ const dosBonos = {
     { ruta: 'Ruta Foodly', porcentaje: 5, desde: '2026-11-06', hasta: '2026-11-19', tope: 86000, total_restaurantes: 18 },
   ],
 };
-for (const columns of [32, 48]) {
+for (const columns of [32, 42, 48]) {
   const t = renderFactura({ ...pedidoEfectivo, bono_qr: dosBonos }, { now, columns });
   const plano = sinMarcas(t);
   assert.equal(t.split('\x1E').length, 3, `un solo QR para los dos bonos (${columns} col)`);

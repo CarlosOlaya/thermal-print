@@ -1,4 +1,4 @@
-import { escBold, qrFilaMarker } from '../escpos';
+import { escBold, joinTicketLines, qrFilaMarker } from '../escpos';
 import { lineasColgantes, lineasOpciones } from './opciones';
 import { qrsDeEntrega } from './qr-entrega';
 import { receiptContactLines, receiptCustomerLines, receiptDetailsLines } from './receipt-header';
@@ -19,6 +19,7 @@ import {
   itemRow,
   labelMetodo,
   leftRight,
+  pricedItemRow,
   rightPadMoney,
   sanitizeText,
   wrapWords,
@@ -82,7 +83,7 @@ export function renderPrecuenta(data: ThermalDocumentPayload, options: ThermalRe
     lines.push(renderDatosCliente(data, options));
   }
 
-  return lines.join('\n');
+  return joinTicketLines(lines, ctx.width);
 }
 
 export function renderDatosCliente(data: ThermalDocumentPayload, options: ThermalRenderOptions = {}): string {
@@ -94,7 +95,7 @@ export function renderDatosCliente(data: ThermalDocumentPayload, options: Therma
     lines.push(center('No hay datos de cliente.', ctx.width));
     lines.push(ctx.sep2);
     lines.push(footer(ctx.width, options.footer));
-    return lines.join('\n');
+    return joinTicketLines(lines, ctx.width);
   }
 
   lines.push(ctx.sep2);
@@ -116,7 +117,7 @@ export function renderDatosCliente(data: ThermalDocumentPayload, options: Therma
   else lines.push('');
   lines.push(ctx.sep2);
   lines.push(footer(ctx.width, options.footer));
-  return lines.join('\n');
+  return joinTicketLines(lines, ctx.width);
 }
 
 export function renderCierreCaja(data: ThermalDocumentPayload, options: ThermalRenderOptions = {}): string {
@@ -200,7 +201,7 @@ export function renderCierreCaja(data: ThermalDocumentPayload, options: ThermalR
   lines.push('');
   lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
   lines.push(footer(ctx.width, options.footer));
-  return lines.join('\n');
+  return joinTicketLines(lines, ctx.width);
 }
 
 export function renderGastosTurno(data: ThermalDocumentPayload, options: ThermalRenderOptions = {}): string {
@@ -220,7 +221,7 @@ export function renderGastosTurno(data: ThermalDocumentPayload, options: Thermal
   lines.push(ctx.sep2);
   lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
   lines.push(footer(ctx.width, options.footer));
-  return lines.join('\n');
+  return joinTicketLines(lines, ctx.width);
 }
 
 export function renderFacturasTurno(data: ThermalDocumentPayload, options: ThermalRenderOptions = {}): string {
@@ -256,7 +257,7 @@ export function renderFacturasTurno(data: ThermalDocumentPayload, options: Therm
   lines.push('');
   lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
   lines.push(footer(ctx.width, options.footer));
-  return lines.join('\n');
+  return joinTicketLines(lines, ctx.width);
 }
 
 export function renderVentasPLU(data: ThermalDocumentPayload, options: ThermalRenderOptions = {}): string {
@@ -291,7 +292,7 @@ export function renderVentasPLU(data: ThermalDocumentPayload, options: ThermalRe
   lines.push(ctx.sep2);
   lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
   lines.push(footer(ctx.width, options.footer));
-  return lines.join('\n');
+  return joinTicketLines(lines, ctx.width);
 }
 
 export function renderReporteVentas(data: ThermalDocumentPayload, options: ThermalRenderOptions = {}): string {
@@ -353,7 +354,7 @@ export function renderReporteVentas(data: ThermalDocumentPayload, options: Therm
   lines.push(ctx.sep2);
   lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
   lines.push(footer(ctx.width, options.footer));
-  return lines.join('\n');
+  return joinTicketLines(lines, ctx.width);
 }
 
 export function renderCorreccion(data: ThermalDocumentPayload, options: ThermalRenderOptions = {}): string {
@@ -399,7 +400,7 @@ export function renderCorreccion(data: ThermalDocumentPayload, options: ThermalR
   lines.push(center('DOCUMENTO DE AUDITORIA', ctx.width));
   lines.push(center('Conservar para registros', ctx.width));
   lines.push(footer(ctx.width, options.footer));
-  return lines.join('\n');
+  return joinTicketLines(lines, ctx.width);
 }
 
 export function renderNotaCredito(data: ThermalDocumentPayload, options: ThermalRenderOptions = {}): string {
@@ -442,7 +443,7 @@ export function renderNotaCredito(data: ThermalDocumentPayload, options: Thermal
   lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
   lines.push(center('Nota de Ajuste - Conservar', ctx.width));
   lines.push(footer(ctx.width, options.footer));
-  return lines.join('\n');
+  return joinTicketLines(lines, ctx.width);
 }
 
 /**
@@ -501,7 +502,7 @@ export function renderReciboAbono(data: ThermalReciboAbonoPayload, options: Ther
     lines.push(...bloque);
   }
   lines.push(footer(ctx.width, options.footer));
-  return lines.join('\n');
+  return joinTicketLines(lines, ctx.width);
 }
 
 export function renderTomaInventario(data: ThermalTomaInventarioPayload, options: ThermalRenderOptions = {}): string {
@@ -548,7 +549,7 @@ export function renderTomaInventario(data: ThermalTomaInventarioPayload, options
   lines.push(ctx.sep2);
   lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
   lines.push(footer(ctx.width, options.footer));
-  return lines.join('\n');
+  return joinTicketLines(lines, ctx.width);
 }
 
 /**
@@ -577,7 +578,7 @@ export function renderReservasDia(data: ThermalReservasDiaPayload, options: Ther
     lines.push('');
     lines.push(ctx.sep2);
     lines.push(footer(ctx.width, options.footer));
-    return lines.join('\n');
+    return joinTicketLines(lines, ctx.width);
   }
 
   for (const reserva of reservas) {
@@ -608,7 +609,7 @@ export function renderReservasDia(data: ThermalReservasDiaPayload, options: Ther
     lines.push(center(linea, ctx.width));
   }
   lines.push(footer(ctx.width, options.footer));
-  return lines.join('\n');
+  return joinTicketLines(lines, ctx.width);
 }
 
 /**
@@ -654,7 +655,7 @@ function fechaAgenda(data: ThermalReservasDiaPayload, ctx: Ctx): string {
 function renderItemTable(lines: string[], items: Row[], ctx: Ctx, nameKey = 'nombre', renderOperationalComments = true): void {
   if (!items.length) return;
 
-  lines.push(ctx.width >= 42 ? 'CANT  PRODUCTO                V.UNI    TOTAL' : leftRight('CANT PRODUCTO', 'TOTAL', ctx.width));
+  lines.push(ctx.width >= 42 ? pricedItemRow('CANT  ', 'PRODUCTO', 'V.UNI', 'TOTAL', ctx.width, 22) : leftRight('CANT PRODUCTO', 'TOTAL', ctx.width));
   lines.push(ctx.sep);
   for (const item of items) renderItem(lines, item, ctx, nameKey, renderOperationalComments);
   lines.push(ctx.sep);
@@ -670,7 +671,7 @@ function renderItem(lines: string[], item: Row, ctx: Ctx, nameKey: string, rende
   const net = item.es_cortesia ? 0 : gross - descAmount;
 
   if (ctx.width >= 42) {
-    lines.push(`${String(qty).padStart(3, ' ')}  ${name.substring(0, 22).padEnd(22, ' ')} ${rightPadMoney(formatMoney(unit), 8)} ${rightPadMoney(`$${formatMoney(net)}`, 8)}`);
+    lines.push(pricedItemRow(`${String(qty).padStart(3, ' ')}  `, name, formatMoney(unit), money(net), ctx.width, 22));
   } else {
     // Una sola fila: cant · nombre · total (ahorra papel).
     lines.push(itemRow(qty, name, money(net), ctx.width));

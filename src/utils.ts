@@ -101,6 +101,28 @@ export function rightPadMoney(value: unknown, width: number): string {
   return safe.length >= width ? safe : ' '.repeat(width - safe.length) + safe;
 }
 
+/** Reserva las celdas numéricas antes de recortar el nombre del producto. */
+export function pricedItemRow(
+  prefix: string, name: string, unit: string, total: string, width: number,
+  nameMax: number, suffix = '',
+): string {
+  const unitCell = rightPadMoney(unit, 8);
+  const totalCell = rightPadMoney(total, 8);
+  const nameWidth = Math.max(0, Math.min(nameMax, width - prefix.length - unitCell.length - totalCell.length - 2));
+  const labelWidth = Math.max(0, nameWidth - suffix.length);
+  const label = name.replace(/\s+/g, ' ').substring(0, labelWidth).padEnd(labelWidth);
+  return `${prefix}${label}${suffix} ${unitCell} ${totalCell}`;
+}
+
+/** Anchos de texto que ofrece Empresa para las tirillas térmicas. */
+export const TICKET_COLUMNS = [32, 42, 48] as const;
+export type TicketColumns = (typeof TICKET_COLUMNS)[number];
+
+export function parseTicketColumns(value: unknown): TicketColumns | undefined {
+  const columns = Number(value);
+  return TICKET_COLUMNS.find(allowed => allowed === columns);
+}
+
 export function formatMoney(value: unknown): string {
   return (Number(value) || 0).toLocaleString('es-CO');
 }

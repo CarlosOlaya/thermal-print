@@ -41,7 +41,7 @@ export {
   type QrRotulado,
   type RasterLogo,
 } from './escpos';
-export { center, formatDate, formatMoney, formatTime, labelMetodo, leftRight, sanitizeText } from './utils';
+export { center, formatDate, formatMoney, formatTime, labelMetodo, leftRight, parseTicketColumns, sanitizeText, TICKET_COLUMNS, type TicketColumns } from './utils';
 export { renderComanda, renderComandaAnulacion } from './renderers/comanda';
 export {
   renderStickerEntrega,

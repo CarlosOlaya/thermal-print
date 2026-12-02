@@ -1,4 +1,4 @@
-import { escBold } from '../escpos';
+import { escBold, joinTicketLines } from '../escpos';
 import type { ThermalRenderOptions } from '../types';
 import { receiptContactLines } from './receipt-header';
 import { center, clampColumns, footer, formatDate, formatMoney, formatTime, labelMetodo, leftRight, sanitizeText, wrapWords } from '../utils';
@@ -65,5 +65,5 @@ export function renderCompra(data: ThermalCompraPayload, options: ThermalRenderO
   if (data.metodo_pago) lines.push(...wrap('Medio de pago: ' + labelMetodo(data.metodo_pago)));
   if (data.pagado_por_nombre) lines.push(...wrap('Pago: ' + data.pagado_por_nombre));
   lines.push(footer(width, options.footer));
-  return lines.join('\n');
+  return joinTicketLines(lines, width);
 }

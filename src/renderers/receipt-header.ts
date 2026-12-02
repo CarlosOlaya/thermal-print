@@ -24,7 +24,7 @@ export function receiptCustomerLines(
   const phone = labelValue('Tel', customer.telefono);
   const address = labelValue('Dir', customer.direccion);
   const neighborhood = labelValue('Barrio', customer.barrio);
-  const column = width >= 42 ? 25 : Math.floor(width / 2);
+  const column = width >= 42 ? Math.min(25, width - 23) : Math.floor(width / 2);
   const pair = (left: string, right: string) => {
     const leftLines = left ? wrapWords(left, column - 1) : [];
     const rightLines = right ? wrapWords(right, width - column) : [];
@@ -50,7 +50,7 @@ export function receiptDetailsLines(
   const fecha = `Fecha: ${formatDate(now, timezone)}`;
   const hora = `Hora: ${formatTime(now, timezone)}`;
   const atencion = nombreMesero ? `Mesero: ${nombreMesero}` : '';
-  const column = width >= 42 ? 25 : Math.min(12, width - Math.max(hora.length, atencion.length));
+  const column = width >= 42 ? Math.min(25, width - 23) : Math.min(12, width - Math.max(hora.length, atencion.length));
   const fitsPair = (left: string, right: string) =>
     Boolean(left && right && left.length + 2 <= column && right.length <= width - column);
   const servicePair = fitsPair(nombreMesa, atencion) && hora.length <= width - column;

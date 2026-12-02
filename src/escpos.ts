@@ -5,6 +5,48 @@ import { FOODLY_FOOTER_MARKER, FOODLY_FOOTER_RASTER, isFoodlyFooterLine } from '
 export const ESC = '\x1B';
 const GS = '\x1D';
 
+/** Evita que la impresora envuelva por su cuenta los textos libres en el perfil de 42. */
+export function joinTicketLines(lines: string[], columns: number): string {
+  const text = lines.join('\n');
+  if (columns !== 42) return text;
+  const boldCommand = /\x1bE[\x00\x01]/g;
+  return text.split('\n').map(line => {
+    if (line.includes(QR_SENTINEL) || line.includes(QR_FILA) || line.startsWith(FOODLY_FOOTER_MARKER) ||
+      line.replace(boldCommand, '').length <= columns) return line;
+
+    let output = '';
+    let space = '';
+    let used = 0;
+    for (const token of line.matchAll(/\x1bE[\x00\x01]| +|[^ \x1b]+/g)) {
+      const part = token[0];
+      if (part.startsWith(ESC)) {
+        output += part;
+      } else if (part.startsWith(' ')) {
+        space = part;
+      } else {
+        if (used + space.length + part.length > columns && used > 0) {
+          output += '\n';
+          space = '';
+          used = 0;
+        }
+        if (space.length + part.length > columns) space = '';
+        output += space;
+        used += space.length;
+        space = '';
+        for (const character of part) {
+          if (used === columns) {
+            output += '\n';
+            used = 0;
+          }
+          output += character;
+          used++;
+        }
+      }
+    }
+    return output;
+  }).join('\n');
+}
+
 export interface EscPosByteOptions {
   cut?: boolean;
   openCashDrawer?: boolean;
@@ -52,7 +94,7 @@ function rasterLogoBytes(logo?: RasterLogo): number[] {
   const scale = logo.escala !== undefined && LOGO_SCALES.includes(logo.escala)
     ? logo.escala : DEFAULT_LOGO_SCALE;
   const width = widthBytes * 8;
-  const paperDots = logo.columns === 48 ? 576 : 384;
+  const paperDots = logo.columns === 42 ? 504 : logo.columns === 48 ? 576 : 384;
   const ratio = Math.min(scale / 100, paperDots / width);
   const scaledWidth = Math.round(width * ratio);
   const scaledHeight = Math.max(1, Math.round(inkHeight * ratio));

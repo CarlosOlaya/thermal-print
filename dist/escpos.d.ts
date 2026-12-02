@@ -1,4 +1,6 @@
 export declare const ESC = "\u001B";
+/** Evita que la impresora envuelva por su cuenta los textos libres en el perfil de 42. */
+export declare function joinTicketLines(lines: string[], columns: number): string;
 export interface EscPosByteOptions {
     cut?: boolean;
     openCashDrawer?: boolean;

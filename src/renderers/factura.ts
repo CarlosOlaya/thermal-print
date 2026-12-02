@@ -7,7 +7,7 @@ import type {
   PagoEventoItem,
   ThermalRenderOptions,
 } from '../types';
-import { escBold, escCut, qrMarker } from '../escpos';
+import { escBold, escCut, joinTicketLines, qrMarker } from '../escpos';
 import { receiptContactLines, receiptCustomerLines, receiptDetailsLines } from './receipt-header';
 import {
   AVANCE_CORTE,
@@ -18,6 +18,7 @@ import {
   itemRow,
   labelMetodo,
   leftRight,
+  pricedItemRow,
   rightPadMoney,
   sanitizeText,
 } from '../utils';
@@ -99,7 +100,7 @@ export function renderFactura(factura: FacturaCerradaPayload, options: ThermalRe
     lines.push(...AVANCE_CORTE);
   }
 
-  return lines.join('\n');
+  return joinTicketLines(lines, width);
 }
 
 /** Fecha ISO utilizable, o null si no viene o no se puede leer */
@@ -308,12 +309,12 @@ function renderItems(lines: string[], items: ItemEvento[], width: number): void 
   if (!items.length) return;
 
   // Sin raya bajo los títulos: van en mayúsculas y ya se distinguen de las filas.
-  if (width >= 42) lines.push('CANT  PRODUCTO                V.UNI    TOTAL');
+  if (width >= 42) lines.push(pricedItemRow('CANT  ', 'PRODUCTO', 'V.UNI', 'TOTAL', width, 22));
   else lines.push(leftRight('CANT PRODUCTO', 'TOTAL', width));
 
   for (const item of items) {
     if (width >= 42) {
-      renderWideItem(lines, item);
+      renderWideItem(lines, item, width);
     } else {
       renderNarrowItem(lines, item, width);
     }
@@ -334,7 +335,7 @@ function renderItemsFiscales(lines: string[], items: ItemEvento[], width: number
   const anchoNombre = Math.max(8, width - 26);
 
   if (ancho) {
-    lines.push(` # CANT ${'PRODUCTO'.padEnd(anchoNombre, ' ')} ${'V.UNI'.padStart(8, ' ')} ${'TOTAL'.padStart(8, ' ')}`);
+    lines.push(pricedItemRow(' # CANT ', 'PRODUCTO', 'V.UNI', 'TOTAL', width, anchoNombre));
   } else {
     lines.push(leftRight(' # CANT PRODUCTO', 'TOTAL', width));
   }
@@ -354,12 +355,8 @@ function renderItemsFiscales(lines: string[], items: ItemEvento[], width: number
     if (ancho) {
       const total = item.es_cortesia ? '$0' : formatMoney(neto);
       // La letra le quita dos columnas al nombre; el resto de la fila no se mueve.
-      const anchoTexto = letra ? anchoNombre - 2 : anchoNombre;
-      const texto = nombre.substring(0, anchoTexto).padEnd(anchoTexto, ' ') + (letra ? ` ${letra}` : '');
-      lines.push(
-        `${numero} ${String(cantidad).padStart(4, ' ')} ${texto} ` +
-          `${rightPadMoney(formatMoney(precio), 8)} ${rightPadMoney(total, 8)}`,
-      );
+      lines.push(pricedItemRow(`${numero} ${String(cantidad).padStart(4, ' ')} `,
+        nombre, formatMoney(precio), total, width, anchoNombre, letra ? ` ${letra}` : ''));
     } else {
       const derecha = `$${formatMoney(neto)}`;
       const izquierda = `${numero} ${cantidad}x `;
@@ -402,31 +399,28 @@ function renderItemsFiscales(lines: string[], items: ItemEvento[], width: number
   lines.push(`Total items: ${items.length}`);
 }
 
-function renderWideItem(lines: string[], item: ItemEvento): void {
+function renderWideItem(lines: string[], item: ItemEvento, width: number): void {
   const qty = String(item.cantidad || 1).padStart(3, ' ');
-  const name = sanitizeText(item.nombre || item.plato || '').substring(0, 22).padEnd(22, ' ');
+  const name = sanitizeText(item.nombre || item.plato || '');
   const price = Number(item.precio_unitario) || 0;
   const qtyNum = Number(item.cantidad) || 1;
   const descPct = Number(item.descuento_porcentaje) || 0;
   const descAmount = Number(item.descuento_monto) || 0;
   const gross = price * qtyNum;
-  const net = gross - descAmount;
+  const net = descAmount > 0 ? gross - descAmount : gross;
+  lines.push(pricedItemRow(`${qty}  `, name, formatMoney(price),
+    item.es_cortesia ? '$0' : formatMoney(net), width, 22));
 
   if (item.es_cortesia) {
-    lines.push(`${qty}  ${name} ${rightPadMoney(formatMoney(price), 8)}       $0`);
     lines.push('      ** CORTESIA **');
     renderReason(lines, item.motivo_descuento || item.comentario);
     return;
   }
 
   if (descAmount > 0) {
-    lines.push(`${qty}  ${name} ${rightPadMoney(formatMoney(price), 8)} ${rightPadMoney(formatMoney(net), 8)}`);
     lines.push(`      ${descPct > 0 ? `Dcto -${descPct}% (-$${formatMoney(descAmount)})` : `Dcto (-$${formatMoney(descAmount)})`}`);
     renderReason(lines, item.motivo_descuento || item.comentario);
-    return;
   }
-
-  lines.push(`${qty}  ${name} ${rightPadMoney(formatMoney(price), 8)} ${rightPadMoney(formatMoney(gross), 8)}`);
 }
 
 function renderNarrowItem(lines: string[], item: ItemEvento, width: number): void {

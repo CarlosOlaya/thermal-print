@@ -20,6 +20,12 @@ export declare function wrapWords(value: string, width: number): string[];
  */
 export declare function itemRow(qty: unknown, name: unknown, right: unknown, width?: number): string;
 export declare function rightPadMoney(value: unknown, width: number): string;
+/** Reserva las celdas numéricas antes de recortar el nombre del producto. */
+export declare function pricedItemRow(prefix: string, name: string, unit: string, total: string, width: number, nameMax: number, suffix?: string): string;
+/** Anchos de texto que ofrece Empresa para las tirillas térmicas. */
+export declare const TICKET_COLUMNS: readonly [32, 42, 48];
+export type TicketColumns = (typeof TICKET_COLUMNS)[number];
+export declare function parseTicketColumns(value: unknown): TicketColumns | undefined;
 export declare function formatMoney(value: unknown): string;
 export declare function formatDate(date: Date, timezone?: string): string;
 export declare function formatTime(date: Date, timezone?: string): string;
