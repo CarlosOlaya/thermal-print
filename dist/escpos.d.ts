@@ -1,5 +1,5 @@
 export declare const ESC = "\u001B";
-/** Evita que la impresora envuelva por su cuenta los textos libres en el perfil de 42. */
+/** Ajusta los renglones largos en los perfiles de 30 y 42 sin desarmar importes ni QR. */
 export declare function joinTicketLines(lines: string[], columns: number): string;
 export interface EscPosByteOptions {
     cut?: boolean;

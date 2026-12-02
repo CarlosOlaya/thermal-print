@@ -32,8 +32,9 @@ import {
 } from '../dist/index.mjs';
 
 const now = new Date('2026-05-27T15:30:00Z');
+const sinMarcas = text => text.replace(/\x1bE[\x00\x01]|\x1f/g, '');
 
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   for (const estado of ['pendiente', 'pagada', 'anulada', 'reversada']) {
     const texto = renderCompra({
       numero: 'C-0042', empresa_nombre: 'Recicladora', empresa_nit: '900123',
@@ -46,7 +47,7 @@ for (const columns of [32, 42, 48]) {
     assert.ok(texto.includes(estado === 'pendiente' ? 'TOTAL POR PAGAR' : estado.toUpperCase()));
     assert.ok(texto.includes('Proveedor:'));
     assert.ok(texto.includes('1234567890') && texto.includes('3001234567'));
-    assert.ok(texto.replaceAll(escBold(true), '').replaceAll(escBold(false), '').split('\n').every(l => l.length <= columns));
+    assert.ok(sinMarcas(texto).split('\n').every(l => l.length <= columns));
   }
   const grande = renderCompra({
     numero: 'C-9999', empresa_nombre: 'Recicladora', estado: 'pendiente',
@@ -54,7 +55,7 @@ for (const columns of [32, 42, 48]) {
     lineas: [{nombre: 'Carton', unidad: 'kg', cantidad: 99999999999.9999, precio_unitario: 9999999999999.99, subtotal: 9999999999999.99}],
   }, {columns});
   assert.ok(grande.includes(escBold(true) + 'TOTAL POR PAGAR'));
-  assert.ok(grande.replaceAll(escBold(true), '').replaceAll(escBold(false), '').split('\n').every(l => l.length <= columns));
+  assert.ok(sinMarcas(grande).split('\n').every(l => l.length <= columns));
   const bytes = textToEscPosBytes(grande);
   assert.ok(Buffer.from(bytes).includes(Buffer.from([0x1d, 0x76, 0x30])), 'compra usa el pie gráfico de Foodly');
 }
@@ -78,7 +79,7 @@ assert.deepEqual(conLogo.slice(25), textToEscPosBytes(textoConNombre.trimStart()
 assert.deepEqual(textToEscPosBytes(textoConNombre, { cut: true, logo: { ...logo, height: 3 } }), sinLogo);
 
 const logoCompleto = { widthBytes: 18, height: 80, data: Buffer.alloc(18 * 80, 0xff).toString('base64') };
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   const receipts = [
     renderFactura({ nombre_negocio: 'BRASA', tenant_nombre: 'BRASA', items: [], total: 1000 }, { columns, now }),
     renderPrecuenta({ tenant_nombre: 'BRASA' }, { columns, now }),
@@ -121,7 +122,7 @@ assert.deepEqual(textToEscPosBytes(textoConNombre, { cut: true, logo: { ...logo,
 const conBordesBlancos = { ...logo, height: 4, data: Buffer.from([0, 0x80, 0x1b, 0]).toString('base64') };
 assert.deepEqual(textToEscPosBytes(textoConNombre, { cut: true, logo: conBordesBlancos }), conLogo);
 
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   const datos = {
     tenant_nombre: 'BRASA', telefono: '+57 300 111 2233',
     direccion: 'Carrera 15 # 12-75, entrada por la Avenida Principal',
@@ -129,27 +130,27 @@ for (const columns of [32, 42, 48]) {
     subtotal: 321100, total: 321100, propina_sugerida: 32110,
   };
   for (const render of [renderFactura, renderPrecuenta]) {
-    const text = render(datos, { columns, now }).replace(/\x1bE[\x00\x01]/g, '');
+    const text = sinMarcas(render(datos, { columns, now }));
     const lines = text.split('\n');
     assert.ok(lines.every(line => line.length <= columns));
     assert.match(text, /Tel: \+57 300 111 2233/);
     assert.match(lines.map(line => line.trim()).join(' '), /Carrera 15 # 12-75, entrada por la Avenida Principal/);
     const hora = lines.find(line => line.includes('Hora:'));
     const mesa = lines.find(line => line.startsWith('Salon 12'));
-    const columna = columns === 32 ? 12 : columns === 42 ? 19 : 25;
+    const columna = columns <= 32 ? columns - 20 : columns === 42 ? 19 : 25;
     assert.equal(hora?.indexOf('Hora:'), columna);
     assert.equal(mesa?.indexOf('Mesero:'), columna);
     assert.ok(mesa?.endsWith('Mesero: Juan Ramirez'));
     const largos = render({ ...datos, mesero: 'Juan Pablo Ramirez de la Torre', mesa_nombre: 'Salon terraza de las orquideas 12' }, { columns, now })
-      .replace(/\x1bE[\x00\x01]/g, '').split('\n');
+      .replace(/\x1bE[\x00\x01]|\x1f/g, '').split('\n');
     assert.ok(largos.every(line => line.length <= columns));
     assert.match(largos.map(line => line.trim()).join(' '), /Salon terraza de las orquideas 12 Mesero: Juan Pablo Ramirez de la Torre/);
   }
   const verificacion = renderPrecuenta(datos, { columns, now });
-  assert.match(verificacion, /SUBTOTAL: +\$321\.100\nSERVICIO SUGERIDO \(10%\): +\$32\.110\n\x1bE\x01TOTAL \+ SERVICIO: +\$353\.210\x1bE\x00/);
+  assert.match(verificacion, /SUBTOTAL: +\$321\.100\n(?:SERVICIO|SERV\.) SUGERIDO \(10%\): +\$32\.110\n\x1bE\x01TOTAL \+ SERVICIO: +\$353\.210\x1bE\x00/);
 }
 
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   const cliente = {
     nombre: 'Ana Maria Perez de la Torre',
     telefono: '3104567890',
@@ -185,7 +186,7 @@ for (const columns of [32, 42, 48]) {
 }
 
 // QR del domiciliario: ruta en Maps y chat del cliente, los dos en la misma fila.
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   const base = {
     tenant_nombre: 'BRASA',
     mesa_nombre: 'Domicilio 3',
@@ -222,7 +223,7 @@ for (const columns of [32, 42, 48]) {
   assert.ok(renderPrecuenta(base, { columns, now }).endsWith(completa));
   for (const linea of completa.split('\n')) {
     if (!linea.includes('\x1E') && !isFoodlyFooterLine(linea)) {
-      assert.ok(linea.replace(/\x1bE[\x00\x01]|\x1C/g, '').length <= columns);
+      assert.ok(sinMarcas(linea).replace(/\x1C/g, '').length <= columns);
     }
   }
 
@@ -259,8 +260,10 @@ for (const columns of [32, 42, 48]) {
   assert.ok(urls(larga).every(u => u.length <= 213));
   assert.match(urls(larga)[0], /,\+Sincelejo$/);
   assert.doesNotMatch(urls(larga)[1], /larguisimo/);
-  assert.equal(imagenes(textToEscPosBytes(larga)).length, 2);
-  assert.equal(nativos(textToEscPosBytes(larga)), 0);
+  const largaBytes = textToEscPosBytes(larga);
+  assert.equal(imagenes(largaBytes).length, columns === 30 ? 1 : 2);
+  // Los QR largos se apilan en 30 columnas para conservar módulos legibles.
+  assert.equal(nativos(largaBytes), columns === 30 ? 10 : 0);
 
   // Un valor con caracteres de control no abre otro QR ni manda comandos.
   const maliciosa = renderDatosCliente({ ...base, cliente: { ...base.cliente, direccion: 'Cra 1\x1E\x1C\x1d(k\n# 2' } }, { columns, now });
@@ -346,10 +349,10 @@ const conOpciones = {
     { nombre: 'Papas', cantidad: 1 },
   ],
 };
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   for (const [comandaFontSize, escSize] of [['normal', 1], ['grande', 2], ['extra_grande', 4]]) {
     const text = renderComanda(conOpciones, { columns, now, comandaFontSize });
-    const plain = text.replaceAll(escBold(true), '').replaceAll(escBold(false), '')
+    const plain = sinMarcas(text)
       .replaceAll(escFontSize(escSize), '').replaceAll(escFontSize(1), '');
     for (const line of plain.split('\n')) {
       assert.ok(line.length <= columns / (escSize === 4 ? 2 : 1), JSON.stringify(line));
@@ -395,7 +398,7 @@ assert.doesNotMatch(anulacionConMotivo, /NOTA:/);
 assert.ok(!renderComanda({ comanda: 19, area: 'cocina', items: [{ nombre: 'Papas', cantidad: 1 }] }, { now, columns: 48 }).includes('NOTA:'));
 
 // Pre-cuenta: las opciones bajo el plato con su recargo entre paréntesis; la nota de cocina no sale
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   const verificacion = renderPrecuenta({
     tenant_nombre: 'Crokanza', mesa_nombre: 'Mesa 4', mesero: 'Laura',
     items: [
@@ -411,7 +414,7 @@ for (const columns of [32, 42, 48]) {
     subtotal: 65000, total: 65000, propina_sugerida: 6500,
   }, { columns, now });
   const lineas = verificacion.split('\n');
-  for (const line of lineas) assert.ok(line.replaceAll(escBold(true), '').replaceAll(escBold(false), '').length <= columns, JSON.stringify(line));
+  for (const line of lineas) assert.ok(sinMarcas(line).length <= columns, JSON.stringify(line));
   const plato = lineas.findIndex((l) => /Hamburguesa/.test(l));
   assert.match(lineas[plato + 1], /^ +Termino: Tres cuartos$/);
   assert.match(lineas[plato + 2], /^ +Extras: Tocineta \(\+3\.000\)$/);
@@ -433,7 +436,7 @@ const comandaLarga = {
     comentario: 'Sin cebolla. Salsa aparte. ' + 'abcdefghijklmnopqrstuvxyz'.repeat(2),
   }],
 };
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   for (const [comandaFontSize, escSize] of [['normal', 1], ['grande', 2], ['extra_grande', 4]]) {
     for (const pedido of [
       comandaLarga,
@@ -454,7 +457,7 @@ for (const columns of [32, 42, 48]) {
         assert.ok(bytes.indexOf(escCut()) > bytes.indexOf(escFontSize(1)));
         assert.equal(bytes.split('\x1d\x21').length, 3);
       }
-      const plain = text.replaceAll(escBold(true), '').replaceAll(escBold(false), '')
+      const plain = sinMarcas(text)
         .replaceAll(escFontSize(escSize), '').replaceAll(escFontSize(1), '');
       for (const line of plain.split('\n')) {
         assert.ok(line.length <= columns / (escSize === 4 ? 2 : 1), JSON.stringify(line));
@@ -712,7 +715,7 @@ const reservasPayload = {
   ],
 };
 
-for (const w of [32, 42, 48]) {
+for (const w of [30, 32, 42, 48]) {
   const agenda = renderReservasDia(reservasPayload, { now, columns: w });
   const lineas = agenda.split('\n');
 
@@ -787,7 +790,7 @@ const feTicket = {
   qr: 'NumFac: EPOS855848\nQRCode: https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=abc',
   url: 'https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=abc',
 };
-for (const w of [32, 42, 48]) {
+for (const w of [30, 32, 42, 48]) {
   const fiscal = renderFactura({
     tenant_nombre: 'Restaurante Prueba', nit: '900559088-2', numero_factura: 'PED-00064',
     items: [{ cantidad: 1, nombre: 'Alitas', precio_unitario: 27900 }],
@@ -805,7 +808,7 @@ for (const w of [32, 42, 48]) {
     `numero DIAN ausente en tirilla fiscal (${w} col)`,
   );
   assert.match(fiscal, /CUDE:/);
-  assert.match(fiscal, /Carlos Olaya - NIT 1075317251-8/);
+  assert.match(fiscal.replace(/\s+/g, ' '), /Carlos Olaya - NIT 1075317251-8/);
   assert.match(fiscal, /Expedicion: 16\/07\/2026 11:48/);
   // El CUFE de 96 chars quedó ENVUELTO en fragmentos que caben en el ancho
   const fragmentosCufe = fiscal.split('\n').filter(l => /^[0-9a-f]{8,}$/.test(l.trim()));
@@ -861,7 +864,7 @@ for (const w of [32, 42, 48]) {
     ],
   };
   const sinControl = (texto) => texto.replace(/\x1b./g, '').replace(/[\x00-\x09\x0b-\x1f]/g, '');
-  for (const w of [32, 42, 48]) {
+  for (const w of [30, 32, 42, 48]) {
     const mixta = renderFactura({ ...venta, fe: { ...feTicket, impuestos } }, { now, columns: w });
     const filas = mixta.split('\n');
     for (const fila of esperado[w] ?? []) {
@@ -907,7 +910,7 @@ for (const w of [32, 42, 48]) {
 // ── Impuesto discriminado (INC/IVA) ────────────────────────────────────────
 // El precio de carta YA lo incluye (Art. 512-9 ET): la tirilla lo SEPARA, no
 // lo suma. El total tiene que quedar igualito al que pagó el comensal.
-for (const w of [32, 42, 48]) {
+for (const w of [30, 32, 42, 48]) {
   const conInc = renderFactura({
     tenant_nombre: 'Restaurante Prueba', numero_factura: 'PED-00065',
     items: [{ cantidad: 1, nombre: 'Alitas', precio_unitario: 27900 }],
@@ -991,7 +994,7 @@ const feSinImpuesto = renderFactura({
 assert.doesNotMatch(feSinImpuesto, /BASE GRAVABLE|IMPOCONSUMO/);
 
 // Sin `fe`: la tirilla sigue siendo de control interno (retrocompatible)
-for (const w of [32, 42, 48]) {
+for (const w of [30, 32, 42, 48]) {
   const noFiscal = renderFactura({
     tenant_nombre: 'Restaurante', numero_factura: 'PED-1', items: [], total: 0,
   }, { now, columns: w });
@@ -1005,7 +1008,7 @@ for (const w of [32, 42, 48]) {
   assert.doesNotMatch(noFiscal, /CUDE:|CUFE:/);
 }
 
-// La SAT de 42 caracteres partía TOTAL, los separadores y el importe del pedido.
+// Pedido del restaurante que partía TOTAL, los separadores y el importe completo.
 {
   const pedido = {
     tenant_nombre: 'Restaurante Foodly', numero_factura: 'PED-00012',
@@ -1016,22 +1019,32 @@ for (const w of [32, 42, 48]) {
     ],
     total: 5740000, subtotal: 5740000, metodo_pago: 'credito',
   };
-  for (const render of [renderFactura, renderPrecuenta]) {
-    const tirilla = render(pedido, { now, columns: 42 });
-    const plano = tirilla.replace(/\x1bE[\x00\x01]|\x1f/g, '');
-    assert.ok(plano.split('\n').every(l => l.length <= 42));
-    assert.match(plano, /^CANT +PRODUCTO +V\.UNI +TOTAL$/m);
-    assert.match(plano, /^200 +Menu de Evento +26\.000 +\$?5\.200\.000$/m);
-    assert.match(plano, /^200 +Bebida de Evento +2\.700 +\$?540\.000$/m);
-    assert.match(plano, /^(TOTAL PEDIDO|SUBTOTAL): +\$ ?5\.740\.000$/m);
-    assert.ok(plano.split('\n').includes('-'.repeat(42)));
-    assert.match(tirilla, /\n{5}$/);
+  for (const columns of [30, 42]) {
+    for (const render of [renderFactura, renderPrecuenta]) {
+      const tirilla = render(pedido, { now, columns });
+      const plano = sinMarcas(tirilla);
+      assert.ok(plano.split('\n').every(l => l.length <= columns));
+      assert.match(plano, columns === 30 ? /^CANT PRODUCTO +TOTAL$/m : /^CANT +PRODUCTO +V\.UNI +TOTAL$/m);
+      assert.match(plano, /^200 +Menu de Evento +(?:26\.000 +)?\$?5\.200\.000$/m);
+      assert.match(plano, /^200 +Bebida de Evento +(?:2\.700 +)?\$?540\.000$/m);
+      assert.match(plano, /^(TOTAL PEDIDO|SUBTOTAL): +\$ ?5\.740\.000$/m);
+      assert.ok(plano.split('\n').includes('-'.repeat(columns)));
+      if (render === renderFactura && columns === 30) {
+        assert.match(plano, /^ *SOLO PARA CONTROL INTERNO$/m);
+        assert.match(plano, /^Credito: +\$5\.740\.000$/m);
+      }
+      assert.match(tirilla, /\n{5}$/);
+    }
+    const anchoLogo = { widthBytes: 18, height: 1, data: Buffer.alloc(18, 255).toString('base64'), escala: 400, columns };
+    const bytes = Buffer.from(textToEscPosBytes('Logo\n', { logo: anchoLogo }));
+    const comando = bytes.indexOf(Buffer.from([0x1d, 0x76, 0x30, 0]));
+    assert.ok(comando >= 0);
+    assert.equal(bytes.readUInt16LE(comando + 4) * 8, columns * 12, `logo ajustado al cabezal de ${columns} columnas`);
   }
-  const anchoLogo = { widthBytes: 18, height: 1, data: Buffer.alloc(18, 255).toString('base64'), escala: 400, columns: 42 };
-  const bytes = Buffer.from(textToEscPosBytes('Logo\n', { logo: anchoLogo }));
-  const comando = bytes.indexOf(Buffer.from([0x1d, 0x76, 0x30, 0]));
-  assert.ok(comando >= 0);
-  assert.equal(bytes.readUInt16LE(comando + 4) * 8, 504, 'el logo cabe en el cabezal de 42 columnas');
+  const cierre = sinMarcas(renderCierreCaja({ total_ventas: 5740000, total_ingreso: 5740000 }, { now, columns: 30 }));
+  assert.match(cierre, /^TOTAL VENTAS: +\$5\.740\.000$/m);
+  assert.match(cierre, /^ *SOLO PARA CONTROL INTERNO$/m);
+  assert.ok(cierre.split('\n').every(line => line.length <= 30));
 }
 
 // ── Denominación legal larga (art. 19 num. 1 Res. 000165/2023) ─────────────
@@ -1040,7 +1053,7 @@ for (const w of [32, 42, 48]) {
 // documento queda mal denominado.
 const DENOMINACION_POS =
   'DOCUMENTO EQUIVALENTE ELECTRONICO TIQUETE DE MAQUINA REGISTRADORA CON SISTEMA P.O.S.';
-for (const w of [32, 42, 48]) {
+for (const w of [30, 32, 42, 48]) {
   const largo = renderFactura({
     tenant_nombre: 'Restaurante Prueba', numero_factura: 'PED-00073',
     items: [], subtotal: 0, total: 0, metodo_pago: 'efectivo',
@@ -1078,7 +1091,7 @@ const itemsFela5 = [
   { cantidad: 7, nombre: 'Gesha 250 Gramos', precio_unitario: 45000, descuento_porcentaje: 22, descuento_monto: 70000, codigo: '5b35eb70', unidad: 'UND' },
 ];
 const sinNegrilla = (texto) => texto.split(escBold(true)).join('').split(escBold(false)).join('');
-for (const w of [32, 42, 48]) {
+for (const w of [30, 32, 42, 48]) {
   const t = renderFactura({
     tenant_nombre: 'Coffee Lab La Alejandría', nit: '1104869101', numero_factura: 'PED-00004',
     items: itemsFela5, subtotal: 443000, total: 443000,
@@ -1160,7 +1173,7 @@ const pedidoEfectivo = {
   subtotal: 38000, propina: 3800, total: 41800, metodo_pago: 'efectivo',
   pagos: [{ metodo: 'efectivo', monto: 38000, propina: 3800 }],
 };
-for (const w of [32, 42, 48]) {
+for (const w of [30, 32, 42, 48]) {
   const conCambio = renderFactura({ ...pedidoEfectivo, efectivo_recibido: 50000, cambio: 8200 }, { now, columns: w });
   const lineas = conCambio.split('\n');
   const recibido = lineas.findIndex((l) => /^EFECTIVO RECIBIDO: +\$50\.000$/.test(l));
@@ -1246,7 +1259,7 @@ const escenariosRayas = {
   'sin items ni pagos': { tenant_nombre: 'Restaurante', numero_factura: 'PED-2', items: [], total: 0 },
 };
 for (const [nombre, payload] of Object.entries(escenariosRayas)) {
-  for (const w of [32, 42, 48]) {
+  for (const w of [30, 32, 42, 48]) {
     const lineas = renderFactura(payload, { now, columns: w }).split('\n');
     for (let i = 1; i < lineas.length; i++) {
       assert.ok(!(esRaya(lineas[i - 1]) && esRaya(lineas[i])), `rayas pegadas en "${nombre}" (${w} col), linea ${i}`);
@@ -1288,7 +1301,7 @@ assert.match(dividido, /Total metodo: +\$22\.000/);
 // El avance de papel va SIEMPRE al final: con FE el pie de marca se omite y sin
 // su avance la cuchilla cortaba sobre el software, su NIT y el agradecimiento.
 for (const payload of [tirillaFoto, pedidoEfectivo]) {
-  for (const w of [32, 42, 48]) {
+  for (const w of [30, 32, 42, 48]) {
     assert.match(renderFactura(payload, { now, columns: w }), /\n{5}$/, `sin avance al corte (${w} col)`);
   }
 }
@@ -1299,9 +1312,8 @@ assert.deepEqual(cierreFiscal.slice(iGracias + 1), ['', '', '', '', ''], 'tras e
 
 // Nada se sale del papel: una línea más ancha que el rollo la parte la impresora
 // donde quiera (en 58mm el pie dejaba "co" solo y el software salía "Solucione / s").
-const sinMarcas = (t) => t.split(escBold(true)).join('').split(escBold(false)).join('');
 for (const [nombre, payload] of Object.entries(escenariosRayas)) {
-  for (const w of [32, 42, 48]) {
+  for (const w of [30, 32, 42, 48]) {
     for (const linea of sinMarcas(renderFactura(payload, { now, columns: w })).split('\n')) {
       if (linea.includes('\x1E')) continue; // el QR es un bloque nativo, no una línea de texto
       assert.ok(linea.length <= w, `linea de ${linea.length} > ${w} col en "${nombre}": "${linea}"`);
@@ -1395,7 +1407,7 @@ const relevoCierre = {
   num_facturas_cerradas: 4,
   relevo: { recibido_por_nombre: 'Luis Gomez', retiro_monto: 75000, retiro_concepto: 'Consignacion banco', efectivo_entregado: 50000 },
 };
-for (const w of [32, 42, 48]) {
+for (const w of [30, 32, 42, 48]) {
   const crudo = renderCierreCaja(relevoCierre, { now, columns: w });
   const plano = sinMarcas(crudo);
   const lineas = plano.split('\n');
@@ -1414,7 +1426,7 @@ for (const w of [32, 42, 48]) {
   assert.ok(lineas.includes('  (Consignacion banco)'), `el concepto del retiro, entre parentesis (${w} col)`);
   assert.match(plano, /^EFECTIVO ENTREGADO: +\$50\.000$/m);
   assert.ok(crudo.includes(`${escBold(true)}EFECTIVO ENTREGADO:`), `lo que queda en la caja va en negrilla (${w} col)`);
-  assert.match(crudo, /Firma entrega +Firma recibe/, `los rotulos de las dos firmas (${w} col)`);
+  assert.match(crudo, w === 30 ? /^ +Entrega +Recibe$/m : /Firma entrega +Firma recibe/, `los rotulos de las dos firmas (${w} col)`);
   // Orden: pedidos, acta, aviso de control interno; y papel para firmar entre medio.
   assert.ok(donde(/^RESUMEN DE PEDIDOS/) < iTitulo, `el acta va despues del resumen de pedidos (${w} col)`);
   assert.ok(iTitulo < donde(/SOLO PARA CONTROL INTERNO/), `y antes del aviso final (${w} col)`);
@@ -1480,7 +1492,7 @@ const retirosCaja = {
   ],
   reversados: [{ concepto: 'Duplicado revertido', monto: 20_000, estado: 'reversado' }],
 };
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   const options = { now, columns };
   const retiroManual = {
     retiros_caja: retirosCaja, efectivo_esperado: 100_000, efectivo_contado: 100_000,
@@ -1529,7 +1541,7 @@ const fiado = {
   pagos: [{ metodo: 'credito', monto: 12000 }],
   credito: { monto: 12000, vencimiento: '2026-10-25', saldo_cliente: 1250000 },
 };
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   const t = renderFactura(fiado, { now, columns });
   const plano = sinMarcas(t);
   assert.match(plano, /^A CREDITO: +\$12\.000$/m, `bloque de credito (${columns} col)`);
@@ -1558,7 +1570,7 @@ const recibo = {
   saldo_a_favor: 0,
   recibido_por: 'Carlos',
 };
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   const r = sinMarcas(renderReciboAbono(recibo, { now, columns }));
   assert.match(r, /RECIBO DE ABONO/);
   assert.match(r, /RC-000123/);
@@ -1590,7 +1602,7 @@ const cierreConCartera = {
     num_abonos: 3,
   },
 };
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   const t = sinMarcas(renderCierreCaja(cierreConCartera, { now, columns }));
   assert.match(t, /^RECAUDO DE CARTERA$/m);
   assert.match(t, /^ {2}Nequi: +\$20\.000$/m);
@@ -1730,7 +1742,7 @@ const bonoQr = {
     tope: 86000, donde: ['Siracha', 'Diverso', 'Don Parrilla'],
   }],
 };
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   const t = renderFactura({ ...pedidoEfectivo, bono_qr: bonoQr }, { now, columns });
   const plano = sinMarcas(t);
   assert.ok(t.includes(qrMarker(bonoQr.url, columns >= 42 ? 7 : 5)), `el QR lleva la pagina del bono (${columns} col)`);
@@ -1741,7 +1753,7 @@ for (const columns of [32, 42, 48]) {
   const corrido = plano.replace(/\n\s*/g, ' ');
   assert.match(corrido, /Siracha, Diverso o Don Parrilla\./);
   assert.match(corrido, /Sobre max\. \$86\.000 de compra\./);
-  assert.match(plano, /Aplican terminos y condiciones:/);
+  assert.match(corrido, /Aplican terminos y condiciones:/);
   assert.match(plano.replace(/\n\s*/g, ''), /carta\.foodly\.com\.co\/rutas\/ruta-sincelejo/);
   assert.match(plano, /Bonos por Foodly/);
   assert.doesNotMatch(plano, /K7MQ|codigo/i, 'el codigo del bono no se imprime');
@@ -1794,7 +1806,7 @@ const dosBonos = {
     { ruta: 'Ruta Foodly', porcentaje: 5, desde: '2026-11-06', hasta: '2026-11-19', tope: 86000, total_restaurantes: 18 },
   ],
 };
-for (const columns of [32, 42, 48]) {
+for (const columns of [30, 32, 42, 48]) {
   const t = renderFactura({ ...pedidoEfectivo, bono_qr: dosBonos }, { now, columns });
   const plano = sinMarcas(t);
   assert.equal(t.split('\x1E').length, 3, `un solo QR para los dos bonos (${columns} col)`);

@@ -12,6 +12,7 @@ import type {
 import {
   center,
   clampColumns,
+  controlInterno,
   footer,
   formatDate,
   formatMoney,
@@ -199,7 +200,7 @@ export function renderCierreCaja(data: ThermalDocumentPayload, options: ThermalR
   }
   lines.push(ctx.sep2);
   lines.push('');
-  lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
 }
@@ -219,7 +220,7 @@ export function renderGastosTurno(data: ThermalDocumentPayload, options: Thermal
 
   renderExpenseSummary(lines, gastos, ctx);
   lines.push(ctx.sep2);
-  lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
 }
@@ -255,7 +256,7 @@ export function renderFacturasTurno(data: ThermalDocumentPayload, options: Therm
   lines.push(escBold(true) + leftRight('TOTAL INGRESO:', money(num(data.total_ingreso) || num(data.total_ventas) + num(data.total_propinas)), ctx.width) + escBold(false));
   lines.push(ctx.sep2);
   lines.push('');
-  lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
 }
@@ -290,7 +291,7 @@ export function renderVentasPLU(data: ThermalDocumentPayload, options: ThermalRe
   if (descuentoMesa > 0) lines.push(leftRight('Desc. mesa:', `-${money(descuentoMesa)}`, ctx.width));
   lines.push(escBold(true) + leftRight('Total cuadre:', money(totalCuadre), ctx.width) + escBold(false));
   lines.push(ctx.sep2);
-  lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
 }
@@ -352,7 +353,7 @@ export function renderReporteVentas(data: ThermalDocumentPayload, options: Therm
   }
 
   lines.push(ctx.sep2);
-  lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
 }
@@ -440,7 +441,7 @@ export function renderNotaCredito(data: ThermalDocumentPayload, options: Thermal
   lines.push(text(data.motivo || 'No especificado'));
   lines.push('');
   lines.push(ctx.sep2);
-  lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(center('Nota de Ajuste - Conservar', ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
@@ -547,7 +548,7 @@ export function renderTomaInventario(data: ThermalTomaInventarioPayload, options
   lines.push(leftRight('Contado por:', '________________', ctx.width));
   lines.push(leftRight('Firma:', '________________', ctx.width));
   lines.push(ctx.sep2);
-  lines.push(center('** SOLO PARA CONTROL INTERNO **', ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
 }

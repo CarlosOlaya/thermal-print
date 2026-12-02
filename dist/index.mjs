@@ -1888,6 +1888,11 @@ function center(text2, width = 48) {
   if (safe.length >= width) return safe;
   return " ".repeat(Math.floor((width - safe.length) / 2)) + safe;
 }
+function controlInterno(width) {
+  const aviso = "SOLO PARA CONTROL INTERNO";
+  const destacado = `** ${aviso} **`;
+  return center(destacado.length <= width ? destacado : aviso, width);
+}
 function leftRight(left, right, width = 48) {
   const safeLeft = sanitizeText(left);
   const safeRight = sanitizeText(right);
@@ -1935,7 +1940,7 @@ function pricedItemRow(prefix, name, unit, total, width, nameMax, suffix = "") {
   const label = name.replace(/\s+/g, " ").substring(0, labelWidth).padEnd(labelWidth);
   return `${prefix}${label}${suffix} ${unitCell} ${totalCell}`;
 }
-var TICKET_COLUMNS = [32, 42, 48];
+var TICKET_COLUMNS = [30, 32, 42, 48];
 function parseTicketColumns(value) {
   const columns = Number(value);
   return TICKET_COLUMNS.find((allowed) => allowed === columns);
@@ -1985,14 +1990,15 @@ var ESC = "\x1B";
 var GS = "";
 function joinTicketLines(lines, columns) {
   const text2 = lines.join("\n");
-  if (columns !== 42) return text2;
+  if (columns !== 30 && columns !== 42) return text2;
   const boldCommand = /\x1bE[\x00\x01]/g;
+  const tokens = columns === 30 ? /\x1bE[\x00\x01]|\$ -?\d[\d.,]*| +|[^ \x1b]+/g : /\x1bE[\x00\x01]| +|[^ \x1b]+/g;
   return text2.split("\n").map((line) => {
     if (line.includes(QR_SENTINEL) || line.includes(QR_FILA) || line.startsWith(FOODLY_FOOTER_MARKER) || line.replace(boldCommand, "").length <= columns) return line;
     let output = "";
     let space = "";
     let used = 0;
-    for (const token of line.matchAll(/\x1bE[\x00\x01]| +|[^ \x1b]+/g)) {
+    for (const token of line.matchAll(tokens)) {
       const part = token[0];
       if (part.startsWith(ESC)) {
         output += part;
@@ -2045,7 +2051,7 @@ function rasterLogoBytes(logo) {
   const inkHeight = Math.floor(lastInk / widthBytes) - top + 1;
   const scale = logo.escala !== void 0 && LOGO_SCALES.includes(logo.escala) ? logo.escala : DEFAULT_LOGO_SCALE;
   const width = widthBytes * 8;
-  const paperDots = logo.columns === 42 ? 504 : logo.columns === 48 ? 576 : 384;
+  const paperDots = (parseTicketColumns(logo.columns) ?? 32) * 12;
   const ratio = Math.min(scale / 100, paperDots / width);
   const scaledWidth = Math.round(width * ratio);
   const scaledHeight = Math.max(1, Math.round(inkHeight * ratio));
@@ -2871,7 +2877,7 @@ function renderFactura(factura, options = {}) {
     renderFiscal(lines, fiscal, width);
   } else {
     lines.push(sep);
-    lines.push(center("** SOLO PARA CONTROL INTERNO **", width));
+    lines.push(controlInterno(width));
   }
   lines.push(center("Gracias por su visita!", width));
   if (fiscal?.software) {
@@ -3565,7 +3571,7 @@ function renderCierreCaja(data, options = {}) {
   }
   lines.push(ctx.sep2);
   lines.push("");
-  lines.push(center("** SOLO PARA CONTROL INTERNO **", ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
 }
@@ -3582,7 +3588,7 @@ function renderGastosTurno(data, options = {}) {
   lines.push(ctx.sep);
   renderExpenseSummary(lines, gastos, ctx);
   lines.push(ctx.sep2);
-  lines.push(center("** SOLO PARA CONTROL INTERNO **", ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
 }
@@ -3614,7 +3620,7 @@ function renderFacturasTurno(data, options = {}) {
   lines.push(escBold(true) + leftRight("TOTAL INGRESO:", money(num(data.total_ingreso) || num(data.total_ventas) + num(data.total_propinas)), ctx.width) + escBold(false));
   lines.push(ctx.sep2);
   lines.push("");
-  lines.push(center("** SOLO PARA CONTROL INTERNO **", ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
 }
@@ -3645,7 +3651,7 @@ function renderVentasPLU(data, options = {}) {
   if (descuentoMesa > 0) lines.push(leftRight("Desc. mesa:", `-${money(descuentoMesa)}`, ctx.width));
   lines.push(escBold(true) + leftRight("Total cuadre:", money(totalCuadre), ctx.width) + escBold(false));
   lines.push(ctx.sep2);
-  lines.push(center("** SOLO PARA CONTROL INTERNO **", ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
 }
@@ -3701,7 +3707,7 @@ function renderReporteVentas(data, options = {}) {
     }
   }
   lines.push(ctx.sep2);
-  lines.push(center("** SOLO PARA CONTROL INTERNO **", ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
 }
@@ -3781,7 +3787,7 @@ function renderNotaCredito(data, options = {}) {
   lines.push(text(data.motivo || "No especificado"));
   lines.push("");
   lines.push(ctx.sep2);
-  lines.push(center("** SOLO PARA CONTROL INTERNO **", ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(center("Nota de Ajuste - Conservar", ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
@@ -3867,7 +3873,7 @@ function renderTomaInventario(data, options = {}) {
   lines.push(leftRight("Contado por:", "________________", ctx.width));
   lines.push(leftRight("Firma:", "________________", ctx.width));
   lines.push(ctx.sep2);
-  lines.push(center("** SOLO PARA CONTROL INTERNO **", ctx.width));
+  lines.push(controlInterno(ctx.width));
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);
 }

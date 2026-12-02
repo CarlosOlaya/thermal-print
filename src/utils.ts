@@ -52,6 +52,12 @@ export function center(text: unknown, width = 48): string {
   return ' '.repeat(Math.floor((width - safe.length) / 2)) + safe;
 }
 
+export function controlInterno(width: number): string {
+  const aviso = 'SOLO PARA CONTROL INTERNO';
+  const destacado = `** ${aviso} **`;
+  return center(destacado.length <= width ? destacado : aviso, width);
+}
+
 export function leftRight(left: unknown, right: unknown, width = 48): string {
   const safeLeft = sanitizeText(left);
   const safeRight = sanitizeText(right);
@@ -115,7 +121,7 @@ export function pricedItemRow(
 }
 
 /** Anchos de texto que ofrece Empresa para las tirillas térmicas. */
-export const TICKET_COLUMNS = [32, 42, 48] as const;
+export const TICKET_COLUMNS = [30, 32, 42, 48] as const;
 export type TicketColumns = (typeof TICKET_COLUMNS)[number];
 
 export function parseTicketColumns(value: unknown): TicketColumns | undefined {

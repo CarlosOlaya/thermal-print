@@ -1,15 +1,18 @@
 import { create as crearQr } from 'qrcode/lib/core/qrcode.js';
-import { center, sanitizeText } from './utils';
+import { center, parseTicketColumns, sanitizeText } from './utils';
 import { FOODLY_FOOTER_MARKER, FOODLY_FOOTER_RASTER, isFoodlyFooterLine } from './foodly-footer';
 
 export const ESC = '\x1B';
 const GS = '\x1D';
 
-/** Evita que la impresora envuelva por su cuenta los textos libres en el perfil de 42. */
+/** Ajusta los renglones largos en los perfiles de 30 y 42 sin desarmar importes ni QR. */
 export function joinTicketLines(lines: string[], columns: number): string {
   const text = lines.join('\n');
-  if (columns !== 42) return text;
+  if (columns !== 30 && columns !== 42) return text;
   const boldCommand = /\x1bE[\x00\x01]/g;
+  const tokens = columns === 30
+    ? /\x1bE[\x00\x01]|\$ -?\d[\d.,]*| +|[^ \x1b]+/g
+    : /\x1bE[\x00\x01]| +|[^ \x1b]+/g;
   return text.split('\n').map(line => {
     if (line.includes(QR_SENTINEL) || line.includes(QR_FILA) || line.startsWith(FOODLY_FOOTER_MARKER) ||
       line.replace(boldCommand, '').length <= columns) return line;
@@ -17,7 +20,7 @@ export function joinTicketLines(lines: string[], columns: number): string {
     let output = '';
     let space = '';
     let used = 0;
-    for (const token of line.matchAll(/\x1bE[\x00\x01]| +|[^ \x1b]+/g)) {
+    for (const token of line.matchAll(tokens)) {
       const part = token[0];
       if (part.startsWith(ESC)) {
         output += part;
@@ -94,7 +97,7 @@ function rasterLogoBytes(logo?: RasterLogo): number[] {
   const scale = logo.escala !== undefined && LOGO_SCALES.includes(logo.escala)
     ? logo.escala : DEFAULT_LOGO_SCALE;
   const width = widthBytes * 8;
-  const paperDots = logo.columns === 42 ? 504 : logo.columns === 48 ? 576 : 384;
+  const paperDots = (parseTicketColumns(logo.columns) ?? 32) * 12;
   const ratio = Math.min(scale / 100, paperDots / width);
   const scaledWidth = Math.round(width * ratio);
   const scaledHeight = Math.max(1, Math.round(inkHeight * ratio));

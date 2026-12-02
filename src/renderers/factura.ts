@@ -13,6 +13,7 @@ import {
   AVANCE_CORTE,
   center,
   clampColumns,
+  controlInterno,
   footer,
   formatMoney,
   itemRow,
@@ -73,7 +74,7 @@ export function renderFactura(factura: FacturaCerradaPayload, options: ThermalRe
     renderFiscal(lines, fiscal, width);
   } else {
     lines.push(sep);
-    lines.push(center('** SOLO PARA CONTROL INTERNO **', width));
+    lines.push(controlInterno(width));
   }
   lines.push(center('Gracias por su visita!', width));
   // El pie de marca ("Desarrollado por …") sobra cuando el bloque fiscal ya
