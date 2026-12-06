@@ -13,6 +13,7 @@ import {
   renderGastosTurno,
   renderPrecuenta,
   renderReciboAbono,
+  renderReporteVentas,
   renderReservasDia,
   renderRetirosCaja,
   renderStickerEntrega,
@@ -634,6 +635,27 @@ assert.match(cierre, /Nequi/);
 assert.match(cierre, /Daviplata/);
 assert.match(cierre, /DOMICILIOS/);
 assert.match(cierre, /Liq. domicilio/);
+// «Servicio», nunca «Propinas» (Carlos, 2026-12-06): hay restaurantes que cobran ahi el domicilio.
+assert.match(sinMarcas(cierre).split('RESUMEN EFECTIVO')[1], /^\+ Servicio: +\$2\.100$/m, 'el servicio en efectivo del cierre');
+assert.doesNotMatch(cierre, /propina/i);
+
+// Reporte de ventas: el servicio sale en una sola cifra, lo del cajero (propina) mas el porcentual viejo (monto_servicio).
+for (const columns of [30, 32, 42, 48]) {
+  const reporte = sinMarcas(renderReporteVentas({
+    desde: '2026-12-01',
+    hasta: '2026-12-06',
+    resumen: { total_facturas: 3, venta_bruta: 90000, venta_neta: 90000, total_propinas: 5000, total_servicio: 3000, ticket_promedio: 30000, total_comensales: 6 },
+    metodos: [{ metodo: 'efectivo', total: 98000 }],
+  }, { now, columns }));
+  assert.match(reporte, /^  Servicio: +\$8\.000$/m, `servicio en una sola cifra (${columns} col)`);
+  assert.doesNotMatch(reporte, /propina/i, `sin la palabra propina (${columns} col)`);
+  for (const linea of reporte.split('\n')) assert.ok(linea.length <= columns, `reporte: linea de ${linea.length} > ${columns} col: "${linea}"`);
+}
+assert.doesNotMatch(
+  renderReporteVentas({ resumen: { total_facturas: 1, venta_bruta: 10000, venta_neta: 10000, total_propinas: 0, total_servicio: 0 } }, { now, columns: 48 }),
+  /Servicio:/,
+  'sin servicio no sale la fila',
+);
 
 const facturasTurno = renderFacturasTurno({
   cajero: 'Niria',

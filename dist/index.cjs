@@ -3728,7 +3728,8 @@ function renderReporteVentas(data, options = {}) {
     lines.push(leftRight("  Venta bruta:", money(r.venta_bruta), ctx.width));
     if (num(r.total_descuentos) > 0) lines.push(leftRight("  Descuentos:", `-${money(r.total_descuentos)}`, ctx.width));
     lines.push(leftRight("  Venta neta:", money(r.venta_neta), ctx.width));
-    if (num(r.total_propinas) > 0) lines.push(leftRight("  Propinas:", money(r.total_propinas), ctx.width));
+    const servicio = num(r.total_propinas) + num(r.total_servicio);
+    if (servicio > 0) lines.push(leftRight("  Servicio:", money(servicio), ctx.width));
     lines.push(leftRight("  Ticket prom:", money(r.ticket_promedio), ctx.width));
     lines.push(leftRight("  Comensales:", r.total_comensales || 0, ctx.width));
     lines.push("");
@@ -4231,7 +4232,7 @@ function renderCashSummary(lines, data, metodos, gastos, ingresosCaja, domicilio
   lines.push(ctx.sep);
   lines.push(leftRight("Inicial:", money(data.efectivo_inicial), ctx.width));
   lines.push(leftRight("+ Ventas:", money(ventaEf), ctx.width));
-  lines.push(leftRight("+ Propinas:", money(servicioEf), ctx.width));
+  lines.push(leftRight("+ Servicio:", money(servicioEf), ctx.width));
   if (num(ingresosCaja?.total_efectivo) > 0) lines.push(leftRight("+ Ingresos caja:", money(ingresosCaja?.total_efectivo), ctx.width));
   const cartera = isRecord2(data.cartera) ? data.cartera : void 0;
   if (num(cartera?.efectivo) > 0) lines.push(leftRight("+ Abonos cartera:", money(cartera?.efectivo), ctx.width));
