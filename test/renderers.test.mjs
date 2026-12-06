@@ -378,10 +378,11 @@ assert.ok(inicio > 0 && angosta[inicio + 1].startsWith('        '), JSON.stringi
 const justa = renderComanda({ comanda: 20, area: 'cocina', items: [{ nombre: 'Baby beef', cantidad: 1,
   modificadores: [{ grupo: 'Acompañante', nombre: 'Papa cocida' }] }] }, { columns: 32, now }).split('\n');
 assert.ok(justa.includes('      - Acompanante: Papa cocida'), JSON.stringify(justa));
+// (en la verificación solo sale una opción con recargo: esta llena justo las 32 columnas)
 const precuentaJusta = renderPrecuenta({ tenant_nombre: 'Crokanza', mesa_nombre: 'Mesa 4', mesero: 'Laura',
-  items: [{ nombre: 'Baby beef', cantidad: 1, precio_unitario: 42000, modificadores: [{ grupo: 'Acompañante', nombre: 'Patacón y hogao' }] }],
-  subtotal: 42000, total: 42000 }, { columns: 32, now }).split('\n');
-assert.ok(precuentaJusta.includes('   Acompanante: Patacon y hogao'), JSON.stringify(precuentaJusta));
+  items: [{ nombre: 'Baby beef', cantidad: 1, precio_unitario: 44000, modificadores: [{ grupo: 'Acompañante', nombre: 'Patacón', precio_extra: 2000 }] }],
+  subtotal: 44000, total: 44000 }, { columns: 32, now }).split('\n');
+assert.ok(precuentaJusta.includes('   Acompanante: Patacon (+2.000)'), JSON.stringify(precuentaJusta));
 // Comanda unificada: las opciones viajan dentro de cada sección
 const unificadaConOpciones = renderComanda({
   comanda: 17, mesa_nombre: 'Mesa 4', mesero: 'Laura',
@@ -398,29 +399,34 @@ assert.doesNotMatch(anulacionConMotivo, /NOTA:/);
 // Sin opciones ni nota, el plato sale igual que siempre
 assert.ok(!renderComanda({ comanda: 19, area: 'cocina', items: [{ nombre: 'Papas', cantidad: 1 }] }, { now, columns: 48 }).includes('NOTA:'));
 
-// Pre-cuenta: las opciones bajo el plato con su recargo entre paréntesis; la nota de cocina no sale
+// Verificación del pedido: bajo el plato solo las opciones que cambian el precio, con su
+// recargo entre paréntesis. Las demás opciones y la nota del mesero son para la cocina
+// (Carlos, 2026-12-06).
 for (const columns of [30, 32, 42, 48]) {
   const verificacion = renderPrecuenta({
     tenant_nombre: 'Crokanza', mesa_nombre: 'Mesa 4', mesero: 'Laura',
     items: [
       {
-        nombre: 'Hamburguesa clásica', cantidad: 2, precio_unitario: 28000, comentario: 'sin cebolla',
+        nombre: 'Hamburguesa clásica', cantidad: 2, precio_unitario: 26000, comentario: 'sin cebolla',
         modificadores: [
           { grupo: 'Término', nombre: 'Tres cuartos', precio_extra: 0 },
           { grupo: 'Extras', nombre: 'Tocineta', precio_extra: 3000 },
+          { grupo: 'Extras', nombre: 'Pepinillos', precio_extra: 0 },
+          { grupo: 'Tamaño', nombre: 'Mediana', precio_extra: -2000 },
         ],
       },
-      { nombre: 'Limonada', cantidad: 1, precio_unitario: 9000 },
+      { nombre: 'Limonada', cantidad: 1, precio_unitario: 9000, modificadores: [{ grupo: 'Hielo', nombre: 'Sin hielo' }] },
     ],
-    subtotal: 65000, total: 65000, propina_sugerida: 6500,
+    subtotal: 61000, total: 61000, propina_sugerida: 6100,
   }, { columns, now });
   const lineas = verificacion.split('\n');
   for (const line of lineas) assert.ok(sinMarcas(line).length <= columns, JSON.stringify(line));
   const plato = lineas.findIndex((l) => /Hamburguesa/.test(l));
-  assert.match(lineas[plato + 1], /^ +Termino: Tres cuartos$/);
-  assert.match(lineas[plato + 2], /^ +Extras: Tocineta \(\+3\.000\)$/);
-  assert.match(lineas[plato + 3], /Limonada/, 'el plato sin opciones no cambia');
-  assert.doesNotMatch(verificacion, /sin cebolla/);
+  assert.match(lineas[plato + 1], /^ +Extras: Tocineta \(\+3\.000\)$/, `del grupo solo la que tiene recargo (${columns} col)`);
+  assert.match(lineas[plato + 2], /^ +Tamano: Mediana \(-2\.000\)$/, `una rebaja tambien cambia el precio (${columns} col)`);
+  assert.match(lineas[plato + 3], /Limonada/, `sin opciones con precio el plato no lleva renglones (${columns} col)`);
+  assert.match(lineas[plato + 4], /^-+$/, `la opcion gratis de la limonada no sale (${columns} col)`);
+  assert.doesNotMatch(verificacion, /Termino|Tres cuartos|Pepinillos|Hielo|sin cebolla/i);
 }
 
 const comandaLarga = {
@@ -501,7 +507,7 @@ assert.match(factura, /CROKANZA/);
 assert.match(factura, /DESC. MESA/);
 assert.match(factura, /Cliente frecuente/);
 assert.match(factura, /\*\* CORTESIA \*\*/);
-assert.match(factura, /Cumpleanos/);
+assert.doesNotMatch(factura, /Cumpleanos/, 'la nota del mesero no hace de motivo de la cortesia');
 assert.match(factura, /Promo/);
 assert.doesNotMatch(factura, /Sin cebolla/);
 assert.match(factura, /DOMICILIO/);
@@ -562,7 +568,7 @@ assert.match(precuenta, /VERIFICACION DE PEDIDO/);
 assert.match(precuenta, /Mesa 4/);
 assert.match(precuenta, /SERVICIO SUGERIDO \(10%\):/);
 assert.match(precuenta, /\*\* CORTESIA \*\*/);
-assert.match(precuenta, /Cumpleanos/);
+assert.doesNotMatch(precuenta, /Cumpleanos/, 'la nota del mesero no hace de motivo de la cortesia');
 assert.match(precuenta, /Promo/);
 assert.doesNotMatch(precuenta, /Sin cebolla/);
 
@@ -1853,3 +1859,40 @@ assert.equal(fiscalConBono.split('\x1E').length, 5, 'dos QR: el fiscal y el del 
 assert.match(renderFactura({ ...tirillaFoto, bono_qr: bonoQr }, opts48), /\n{5}$/, 'conserva el avance al corte');
 
 console.log('OK — bono con QR en recorte aparte (1 y 2 rutas, 32/48 col, tirilla intacta, con y sin FE, sin el codigo)');
+
+// ── Lo que ve el cliente: sin la nota del mesero (Carlos, 2026-12-06) ──
+// La nota es una instruccion para la cocina. En la cuenta cobrada, con y sin
+// documento electronico, una cortesia o un descuento solo llevan su motivo
+// (`motivo_descuento`); antes, sin motivo, la nota salia como «Motivo:».
+const itemsConNotas = [
+  { plato: 'Limonada', cantidad: 2, precio_unitario: 9000, descuento_porcentaje: 10, descuento_monto: 1800, comentario: 'una sin hielo', codigo: 'a1', unidad: 'UND' },
+  { plato: 'Postre', cantidad: 1, precio_unitario: 6000, descuento_porcentaje: 100, descuento_monto: 6000, es_cortesia: true, comentario: 'con dos cucharas', codigo: 'b2', unidad: 'UND' },
+  { plato: 'Torta', cantidad: 1, precio_unitario: 7000, descuento_porcentaje: 100, descuento_monto: 7000, es_cortesia: true, motivo_descuento: 'Cumpleanos', comentario: 'con vela', codigo: 'c3', unidad: 'UND' },
+  { plato: 'Bandeja', cantidad: 1, precio_unitario: 30000, comentario: 'sin frijol', codigo: 'd4', unidad: 'UND' },
+];
+for (const columns of [30, 32, 42, 48]) {
+  for (const fe of [undefined, feRequisitos]) {
+    const cuenta = sinMarcas(renderFactura({
+      tenant_nombre: 'Crokanza', nit: '64676604-3', numero_factura: 'PED-00031', mesa_nombre: 'Mesa 4', mesero: 'Ana',
+      items: itemsConNotas, subtotal: 46200, total: 46200,
+      pagos: [{ metodo: 'efectivo', monto: 46200, propina: 0 }], ...(fe ? { fe } : {}),
+    }, { now, columns }));
+    const caso = `${columns} col, ${fe ? 'con' : 'sin'} FE`;
+    assert.doesNotMatch(cuenta, /sin hielo|dos cucharas|con vela|sin frijol/, `sin notas del mesero (${caso})`);
+    assert.match(cuenta, /Motivo: Cumpleanos/, `el motivo de la cortesia sigue (${caso})`);
+    assert.equal(cuenta.match(/\*\* CORTESIA \*\*/g)?.length, 2, `las dos cortesias (${caso})`);
+  }
+}
+
+// La comanda (cocina) sigue con todas las opciones y la nota
+const comandaCompleta = renderComanda({
+  comanda: 31, area: 'cocina', items: [{
+    nombre: 'Hamburguesa', cantidad: 1, comentario: 'sin cebolla',
+    modificadores: [{ grupo: 'Termino', nombre: 'Tres cuartos', precio_extra: 0 }, { grupo: 'Extras', nombre: 'Tocineta', precio_extra: 3000 }],
+  }],
+}, { now, columns: 48 });
+assert.match(comandaCompleta, /Termino: Tres cuartos/);
+assert.match(comandaCompleta, /Extras: Tocineta$/m, 'la cocina no ve el recargo');
+assert.match(comandaCompleta, /sin cebolla/);
+
+console.log('OK — el cliente no ve la nota del mesero ni las opciones sin precio (verificacion, cuenta y fiscal, 30/32/42/48 col); la comanda si');

@@ -19,7 +19,10 @@ export interface ThermalRenderOptions {
 export interface ThermalOpcionItem {
     grupo?: string | null;
     nombre: string;
-    /** Recargo por unidad. La cuenta del cliente lo muestra entre paréntesis: ya va dentro del precio. */
+    /**
+     * Recargo por unidad. La verificación del cliente solo muestra las opciones
+     * que lo tienen, entre paréntesis: ya va dentro del precio del plato.
+     */
     precio_extra?: number;
 }
 export interface ThermalComandaItem {
@@ -69,6 +72,7 @@ export interface ItemEvento {
     descuento_porcentaje?: number;
     descuento_monto?: number;
     es_cortesia?: boolean;
+    /** Nota del mesero para la cocina: la cuenta del cliente no la imprime. */
     comentario?: string;
     motivo_descuento?: string;
     /**

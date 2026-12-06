@@ -3,11 +3,13 @@ import { formatMoney, sanitizeText } from '../utils';
 
 /**
  * Opciones de un plato en renglones, una por grupo y en el orden en que llegan:
- * «Término: Medio», «Extras: Tocineta, Queso». Con `conRecargo`, cada opción
- * que cambia el precio lo dice entre paréntesis («Tocineta (+3.000)»): es la
- * cuenta del cliente, donde el recargo ya va dentro del precio del plato.
+ * «Término: Medio», «Extras: Tocineta, Queso». La cocina las ve todas.
+ * Con `paraCliente` (la verificación del pedido) solo salen las que cambian el
+ * precio, con el recargo entre paréntesis («Tocineta (+3.000)»): el precio del
+ * plato ya lo incluye y así el cliente ve por qué cambió. Las demás son
+ * instrucciones para preparar el pedido (Carlos, 2026-12-06).
  */
-export function lineasOpciones(opciones: unknown, conRecargo = false): string[] {
+export function lineasOpciones(opciones: unknown, paraCliente = false): string[] {
   if (!Array.isArray(opciones)) return [];
   const grupos: Array<{ grupo: string; nombres: string[] }> = [];
   for (const opcion of opciones) {
@@ -16,7 +18,8 @@ export function lineasOpciones(opciones: unknown, conRecargo = false): string[] 
     const limpio = sanitizeText(nombre ?? '').trim();
     if (!limpio) continue;
     const extra = Number(precio_extra) || 0;
-    const texto = conRecargo && extra !== 0
+    if (paraCliente && extra === 0) continue;
+    const texto = paraCliente
       ? `${limpio} (${extra > 0 ? '+' : '-'}${formatMoney(Math.abs(extra))})`
       : limpio;
     const nombreGrupo = sanitizeText(grupo ?? '').trim();

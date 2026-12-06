@@ -392,9 +392,9 @@ function renderItemsFiscales(lines: string[], items: ItemEvento[], width: number
       if (marca) lines.push(sangria + marca);
     }
 
-    if (item.es_cortesia || descuento > 0) {
-      renderReason(lines, item.motivo_descuento || (ancho || item.es_cortesia ? item.comentario : undefined));
-    }
+    // Solo el motivo del beneficio: la nota del mesero es para la cocina, no
+    // para el cliente (Carlos, 2026-12-06).
+    if (item.es_cortesia || descuento > 0) renderReason(lines, item.motivo_descuento);
   });
 
   lines.push(`Total items: ${items.length}`);
@@ -412,15 +412,16 @@ function renderWideItem(lines: string[], item: ItemEvento, width: number): void 
   lines.push(pricedItemRow(`${qty}  `, name, formatMoney(price),
     item.es_cortesia ? '$0' : formatMoney(net), width, 22));
 
+  // Solo el motivo del beneficio: la nota del mesero es para la cocina.
   if (item.es_cortesia) {
     lines.push('      ** CORTESIA **');
-    renderReason(lines, item.motivo_descuento || item.comentario);
+    renderReason(lines, item.motivo_descuento);
     return;
   }
 
   if (descAmount > 0) {
     lines.push(`      ${descPct > 0 ? `Dcto -${descPct}% (-$${formatMoney(descAmount)})` : `Dcto (-$${formatMoney(descAmount)})`}`);
-    renderReason(lines, item.motivo_descuento || item.comentario);
+    renderReason(lines, item.motivo_descuento);
   }
 }
 
@@ -435,7 +436,7 @@ function renderNarrowItem(lines: string[], item: ItemEvento, width: number): voi
   lines.push(itemRow(qtyNum, item.nombre || item.plato || '', `$${formatMoney(net)}`, width));
   if (item.es_cortesia) lines.push('   ** CORTESIA **');
   if (descAmount > 0) lines.push(`   Dcto (-$${formatMoney(descAmount)})`);
-  renderReason(lines, item.motivo_descuento || (item.es_cortesia ? item.comentario : undefined));
+  renderReason(lines, item.motivo_descuento);
 }
 
 function renderTotals(lines: string[], factura: FacturaCerradaPayload, width: number): void {

@@ -42,7 +42,7 @@ export function renderPrecuenta(data: ThermalDocumentPayload, options: ThermalRe
 
   lines.push(...receiptDetailsLines(mesaNombre, data.mesero, ctx.width, ctx.now, ctx.timezone));
   lines.push(ctx.sep);
-  renderItemTable(lines, arr(data.items), ctx, 'nombre', false);
+  renderItemTable(lines, arr(data.items), ctx, 'nombre', true);
 
   lines.push(leftRight('SUBTOTAL:', money(subtotal + descuentoMesa), ctx.width));
   if (descuentoMesa > 0) {
@@ -655,16 +655,21 @@ function fechaAgenda(data: ThermalReservasDiaPayload, ctx: Ctx): string {
   return ctx.width >= 42 ? `${dia} de ${y}` : dia;
 }
 
-function renderItemTable(lines: string[], items: Row[], ctx: Ctx, nameKey = 'nombre', renderOperationalComments = true): void {
+/**
+ * Tabla de productos. `paraCliente` (la verificación del pedido): bajo el plato
+ * solo van las opciones que cambian su precio y nunca la nota del mesero; las
+ * demás opciones y la nota son para preparar el pedido (Carlos, 2026-12-06).
+ */
+function renderItemTable(lines: string[], items: Row[], ctx: Ctx, nameKey = 'nombre', paraCliente = false): void {
   if (!items.length) return;
 
   lines.push(ctx.width >= 42 ? pricedItemRow('CANT  ', 'PRODUCTO', 'V.UNI', 'TOTAL', ctx.width, 22) : leftRight('CANT PRODUCTO', 'TOTAL', ctx.width));
   lines.push(ctx.sep);
-  for (const item of items) renderItem(lines, item, ctx, nameKey, renderOperationalComments);
+  for (const item of items) renderItem(lines, item, ctx, nameKey, paraCliente);
   lines.push(ctx.sep);
 }
 
-function renderItem(lines: string[], item: Row, ctx: Ctx, nameKey: string, renderOperationalComments: boolean): void {
+function renderItem(lines: string[], item: Row, ctx: Ctx, nameKey: string, paraCliente: boolean): void {
   const qty = num(item.cantidad) || 1;
   const name = text(item[nameKey] || item.plato || item.producto || item.plato_nombre);
   const unit = num(item.precio_unitario);
@@ -679,17 +684,19 @@ function renderItem(lines: string[], item: Row, ctx: Ctx, nameKey: string, rende
     // Una sola fila: cant · nombre · total (ahorra papel).
     lines.push(itemRow(qty, name, money(net), ctx.width));
   }
-  // Opciones elegidas bajo el plato, con su recargo entre paréntesis: el precio
-  // de la fila ya lo incluye y así el cliente ve por qué cambió.
+  // Opciones elegidas bajo el plato. Para el cliente, solo las que cambian el
+  // precio, con su recargo entre paréntesis: el precio de la fila ya lo incluye.
   const sangria = ctx.width >= 42 ? '      ' : '   ';
-  for (const opcion of lineasOpciones(item.modificadores, true)) {
+  for (const opcion of lineasOpciones(item.modificadores, paraCliente)) {
     for (const linea of lineasColgantes(opcion, ctx.width - sangria.length, wrapWords)) lines.push(sangria + linea);
   }
 
   if (item.es_cortesia) lines.push('      ** CORTESIA **');
   if (descAmount > 0) lines.push(`      ${descPct > 0 ? `Dcto -${descPct}% (-${money(descAmount)})` : `Dcto (-${money(descAmount)})`}`);
-  renderReason(lines, item.motivo_descuento || (item.es_cortesia ? item.comentario : undefined));
-  if (renderOperationalComments && item.comentario && !item.es_cortesia && !item.motivo_descuento) {
+  // El motivo de la cortesía o del descuento es `motivo_descuento`. La nota del
+  // mesero no lo reemplaza ante el cliente: es una instrucción para la cocina.
+  renderReason(lines, item.motivo_descuento || (!paraCliente && item.es_cortesia ? item.comentario : undefined));
+  if (!paraCliente && item.comentario && !item.es_cortesia && !item.motivo_descuento) {
     lines.push(`      > ${text(item.comentario)}`);
   }
 }

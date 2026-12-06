@@ -2323,7 +2323,7 @@ function escPosParamCount(prefix, command) {
 }
 
 // src/renderers/opciones.ts
-function lineasOpciones(opciones, conRecargo = false) {
+function lineasOpciones(opciones, paraCliente = false) {
   if (!Array.isArray(opciones)) return [];
   const grupos = [];
   for (const opcion of opciones) {
@@ -2332,7 +2332,8 @@ function lineasOpciones(opciones, conRecargo = false) {
     const limpio2 = sanitizeText(nombre ?? "").trim();
     if (!limpio2) continue;
     const extra = Number(precio_extra) || 0;
-    const texto2 = conRecargo && extra !== 0 ? `${limpio2} (${extra > 0 ? "+" : "-"}${formatMoney(Math.abs(extra))})` : limpio2;
+    if (paraCliente && extra === 0) continue;
+    const texto2 = paraCliente ? `${limpio2} (${extra > 0 ? "+" : "-"}${formatMoney(Math.abs(extra))})` : limpio2;
     const nombreGrupo = sanitizeText(grupo ?? "").trim();
     const ultimo = grupos[grupos.length - 1];
     if (ultimo && ultimo.grupo === nombreGrupo) ultimo.nombres.push(texto2);
@@ -3093,9 +3094,7 @@ function renderItemsFiscales(lines, items, width, conLetras = false) {
       if (identificacion) lines.push(sangria + identificacion);
       if (marca) lines.push(sangria + marca);
     }
-    if (item.es_cortesia || descuento > 0) {
-      renderReason(lines, item.motivo_descuento || (ancho || item.es_cortesia ? item.comentario : void 0));
-    }
+    if (item.es_cortesia || descuento > 0) renderReason(lines, item.motivo_descuento);
   });
   lines.push(`Total items: ${items.length}`);
 }
@@ -3118,12 +3117,12 @@ function renderWideItem(lines, item, width) {
   ));
   if (item.es_cortesia) {
     lines.push("      ** CORTESIA **");
-    renderReason(lines, item.motivo_descuento || item.comentario);
+    renderReason(lines, item.motivo_descuento);
     return;
   }
   if (descAmount > 0) {
     lines.push(`      ${descPct > 0 ? `Dcto -${descPct}% (-$${formatMoney(descAmount)})` : `Dcto (-$${formatMoney(descAmount)})`}`);
-    renderReason(lines, item.motivo_descuento || item.comentario);
+    renderReason(lines, item.motivo_descuento);
   }
 }
 function renderNarrowItem(lines, item, width) {
@@ -3135,7 +3134,7 @@ function renderNarrowItem(lines, item, width) {
   lines.push(itemRow(qtyNum, item.nombre || item.plato || "", `$${formatMoney(net)}`, width));
   if (item.es_cortesia) lines.push("   ** CORTESIA **");
   if (descAmount > 0) lines.push(`   Dcto (-$${formatMoney(descAmount)})`);
-  renderReason(lines, item.motivo_descuento || (item.es_cortesia ? item.comentario : void 0));
+  renderReason(lines, item.motivo_descuento);
 }
 function renderTotals(lines, factura, width) {
   const descMesa = Number(factura.descuento_monto) || 0;
@@ -3435,7 +3434,7 @@ function renderPrecuenta(data, options = {}) {
   const esDelivery = /domicilio|llevar/i.test(mesaNombre);
   lines.push(...receiptDetailsLines(mesaNombre, data.mesero, ctx.width, ctx.now, ctx.timezone));
   lines.push(ctx.sep);
-  renderItemTable(lines, arr(data.items), ctx, "nombre", false);
+  renderItemTable(lines, arr(data.items), ctx, "nombre", true);
   lines.push(leftRight("SUBTOTAL:", money(subtotal + descuentoMesa), ctx.width));
   if (descuentoMesa > 0) {
     lines.push(leftRight("DESC. MESA:", `-${money(descuentoMesa)}`, ctx.width));
@@ -3959,14 +3958,14 @@ function fechaAgenda(data, ctx) {
   const dia = `${DIAS_SEMANA[fecha.getDay()]} ${d} de ${MESES[m - 1]}`;
   return ctx.width >= 42 ? `${dia} de ${y}` : dia;
 }
-function renderItemTable(lines, items, ctx, nameKey = "nombre", renderOperationalComments = true) {
+function renderItemTable(lines, items, ctx, nameKey = "nombre", paraCliente = false) {
   if (!items.length) return;
   lines.push(ctx.width >= 42 ? pricedItemRow("CANT  ", "PRODUCTO", "V.UNI", "TOTAL", ctx.width, 22) : leftRight("CANT PRODUCTO", "TOTAL", ctx.width));
   lines.push(ctx.sep);
-  for (const item of items) renderItem(lines, item, ctx, nameKey, renderOperationalComments);
+  for (const item of items) renderItem(lines, item, ctx, nameKey, paraCliente);
   lines.push(ctx.sep);
 }
-function renderItem(lines, item, ctx, nameKey, renderOperationalComments) {
+function renderItem(lines, item, ctx, nameKey, paraCliente) {
   const qty = num(item.cantidad) || 1;
   const name = text(item[nameKey] || item.plato || item.producto || item.plato_nombre);
   const unit = num(item.precio_unitario);
@@ -3980,13 +3979,13 @@ function renderItem(lines, item, ctx, nameKey, renderOperationalComments) {
     lines.push(itemRow(qty, name, money(net), ctx.width));
   }
   const sangria = ctx.width >= 42 ? "      " : "   ";
-  for (const opcion of lineasOpciones(item.modificadores, true)) {
+  for (const opcion of lineasOpciones(item.modificadores, paraCliente)) {
     for (const linea of lineasColgantes(opcion, ctx.width - sangria.length, wrapWords)) lines.push(sangria + linea);
   }
   if (item.es_cortesia) lines.push("      ** CORTESIA **");
   if (descAmount > 0) lines.push(`      ${descPct > 0 ? `Dcto -${descPct}% (-${money(descAmount)})` : `Dcto (-${money(descAmount)})`}`);
-  renderReason2(lines, item.motivo_descuento || (item.es_cortesia ? item.comentario : void 0));
-  if (renderOperationalComments && item.comentario && !item.es_cortesia && !item.motivo_descuento) {
+  renderReason2(lines, item.motivo_descuento || (!paraCliente && item.es_cortesia ? item.comentario : void 0));
+  if (!paraCliente && item.comentario && !item.es_cortesia && !item.motivo_descuento) {
     lines.push(`      > ${text(item.comentario)}`);
   }
 }
