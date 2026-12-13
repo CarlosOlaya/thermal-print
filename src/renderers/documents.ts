@@ -298,6 +298,23 @@ export function renderVentasPLU(data: ThermalDocumentPayload, options: ThermalRe
 
 export function renderReporteVentas(data: ThermalDocumentPayload, options: ThermalRenderOptions = {}): string {
   const ctx = context(options);
+  if (isRecord(data.jornada)) {
+    const j = data.jornada;
+    const lines = [...wrapWords(text(data.tenant_nombre), ctx.width), ctx.sep2,
+      center('CIERRE DE JORNADA', ctx.width), center(text(j.titulo), ctx.width), ctx.sep];
+    pushLabelValue(lines, 'Dia comercial:', j.fecha, ctx);
+    pushLabelValue(lines, 'Cerro:', j.autor, ctx);
+    pushLabelValue(lines, 'Confirmado:', j.confirmado, ctx);
+    lines.push(ctx.sep);
+    for (const fila of arr(j.filas)) {
+      const etiqueta = text(fila.etiqueta).replace(/\s+/g, ' ');
+      const valor = fila.monto == null ? text(fila.valor) : money(fila.monto);
+      if (etiqueta.length + valor.length + 1 <= ctx.width) lines.push(leftRight(etiqueta, valor, ctx.width));
+      else lines.push(...wrapWords(etiqueta, ctx.width), ...wrapWords(valor, ctx.width));
+    }
+    lines.push(ctx.sep, controlInterno(ctx.width), footer(ctx.width, options.footer));
+    return joinTicketLines(lines, ctx.width);
+  }
   const lines = header(data, 'REPORTE DE VENTAS', ctx);
 
   lines.push(leftRight('Periodo:', `${text(data.desde)} a ${text(data.hasta)}`, ctx.width));

@@ -645,6 +645,18 @@ assert.match(cierre, /Liq. domicilio/);
 assert.match(sinMarcas(cierre).split('RESUMEN EFECTIVO')[1], /^\+ Servicio: +\$2\.100$/m, 'el servicio en efectivo del cierre');
 assert.doesNotMatch(cierre, /propina/i);
 
+for (const columns of [30, 32, 42, 48]) {
+  for (const titulo of ['Resumen de jornada','Pedidos de la jornada','Ventas por producto','Egresos de la jornada']) {
+    const datos = { tenant_nombre: 'Don Parrilla', jornada: { titulo, autor: 'Ana', confirmado: '31/05/2026 02:35',
+      fecha: '2026-05-30', filas: [{ etiqueta: '7 x Bandeja con acompañamiento de la casa', monto: 175000 }] } };
+    const ticket = sinMarcas(renderReporteVentas(datos, { columns }));
+    assert.ok(ticket.includes(titulo));
+    assert.ok(ticket.includes('2026-05-30'));
+    assert.ok(ticket.includes('$175.000'));
+    assert.ok(ticket.split('\n').every(line => line.length <= columns));
+  }
+}
+
 // Reporte de ventas: el servicio sale en una sola cifra, lo del cajero (propina) mas el porcentual viejo (monto_servicio).
 for (const columns of [30, 32, 42, 48]) {
   const reporte = sinMarcas(renderReporteVentas({

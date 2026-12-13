@@ -3715,6 +3715,28 @@ function renderVentasPLU(data, options = {}) {
 }
 function renderReporteVentas(data, options = {}) {
   const ctx = context(options);
+  if (isRecord2(data.jornada)) {
+    const j = data.jornada;
+    const lines2 = [
+      ...wrapWords(text(data.tenant_nombre), ctx.width),
+      ctx.sep2,
+      center("CIERRE DE JORNADA", ctx.width),
+      center(text(j.titulo), ctx.width),
+      ctx.sep
+    ];
+    pushLabelValue(lines2, "Dia comercial:", j.fecha, ctx);
+    pushLabelValue(lines2, "Cerro:", j.autor, ctx);
+    pushLabelValue(lines2, "Confirmado:", j.confirmado, ctx);
+    lines2.push(ctx.sep);
+    for (const fila of arr(j.filas)) {
+      const etiqueta = text(fila.etiqueta).replace(/\s+/g, " ");
+      const valor = fila.monto == null ? text(fila.valor) : money(fila.monto);
+      if (etiqueta.length + valor.length + 1 <= ctx.width) lines2.push(leftRight(etiqueta, valor, ctx.width));
+      else lines2.push(...wrapWords(etiqueta, ctx.width), ...wrapWords(valor, ctx.width));
+    }
+    lines2.push(ctx.sep, controlInterno(ctx.width), footer(ctx.width, options.footer));
+    return joinTicketLines(lines2, ctx.width);
+  }
   const lines = header(data, "REPORTE DE VENTAS", ctx);
   lines.push(leftRight("Periodo:", `${text(data.desde)} a ${text(data.hasta)}`, ctx.width));
   lines.push(leftRight("Generado:", dateTime(ctx.now, ctx), ctx.width));
