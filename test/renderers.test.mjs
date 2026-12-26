@@ -1628,6 +1628,43 @@ const conFavor = sinMarcas(renderReciboAbono({ ...recibo, saldo_a_favor: 5000, r
 assert.match(conFavor, /^Saldo a favor: +\$5\.000$/m);
 assert.match(conFavor, /\(REIMPRESION\)/);
 
+// Devoluciones de días anteriores: el efectivo devuelto baja el esperado y ahora se ve
+// en el papel. Sin devoluciones, la tirilla sale igual que siempre.
+{
+  const base = {
+    metodos_desglose: [{ clave: 'efectivo', venta: 640000, servicio: 32000 }],
+    total_ventas: 640000, total_propinas: 32000, efectivo_inicial: 200000,
+  };
+  const devoluciones = {
+    total: 113300, efectivo: 48000, items: [{}, {}],
+    por_metodo: [{ metodo: 'efectivo', total: 48000 }, { metodo: 'transferencia', total: 65300 }],
+  };
+  for (const columns of [30, 32, 42, 48]) {
+    const con = { ...base, devoluciones, efectivo_esperado: 824000, efectivo_contado: 824000 };
+    const t = sinMarcas(renderCierreCaja(con, { now, columns }));
+    assert.match(t, columns < 31 ? /^DEVOL\. DE DIAS ANTERIORES$/m : /^DEVOLUCIONES DE DIAS ANTERIORES$/m);
+    assert.match(t, /^  Efectivo: +-\$48\.000$/m);
+    assert.match(t, /^  Transferencia: +-\$65\.300$/m);
+    assert.match(t, /^TOTAL DEVUELTO \(2\): +-\$113\.300$/m);
+    assert.match(t, /^- Devoluciones: +-\$48\.000$/m);
+    assert.match(t, /^TOTAL VENTAS: +\$640\.000$/m);
+    assert.ok(t.split('\n').filter(l => /devol|devuelto/i.test(l)).every(l => l.length <= columns));
+
+    // Todo devuelto por transferencia: sale la sección, no la línea del efectivo.
+    const sinEfectivo = sinMarcas(renderCierreCaja({
+      ...base, devoluciones: { ...devoluciones, total: 65300, efectivo: 0, por_metodo: [devoluciones.por_metodo[1]] },
+    }, { now, columns }));
+    assert.match(sinEfectivo, /^TOTAL DEVUELTO/m);
+    assert.doesNotMatch(sinEfectivo, /- Devoluciones/);
+
+    const normal = renderCierreCaja(base, { now, columns });
+    for (const vacio of [null, { total: 0, efectivo: 0, por_metodo: [], items: [] }]) {
+      assert.equal(renderCierreCaja({ ...base, devoluciones: vacio }, { now, columns }), normal);
+    }
+    assert.doesNotMatch(normal, /devol|devuelto/i);
+  }
+}
+
 // El cierre con abonos de cartera: sección propia (recaudo, no venta) y el
 // efectivo abonado suma al esperado del resumen de efectivo.
 const cierreConCartera = {

@@ -3619,6 +3619,7 @@ function renderCierreCaja(data, options = {}) {
   renderExpenseSummary(lines, gastos, ctx);
   renderCashIncomeSummary(lines, ingresosCaja, ctx);
   renderCarteraSummary(lines, isRecord2(data.cartera) ? data.cartera : void 0, ctx);
+  renderDevoluciones(lines, isRecord2(data.devoluciones) ? data.devoluciones : void 0, ctx);
   renderCashSummary(lines, data, metodos, gastos, ingresosCaja, domicilios, ctx);
   renderOrderSummary(lines, data, ctx);
   renderDeliverySummary(lines, domicilios, ctx);
@@ -4243,6 +4244,19 @@ function renderCarteraSummary(lines, cartera, ctx) {
   lines.push(escBold(true) + leftRight(abonos > 0 ? `TOTAL ABONOS (${abonos}):` : "TOTAL ABONOS:", money(cartera.total), ctx.width) + escBold(false));
   lines.push("");
 }
+function renderDevoluciones(lines, devoluciones, ctx) {
+  if (!devoluciones || num(devoluciones.total) <= 0) return;
+  const titulo = "DEVOLUCIONES DE DIAS ANTERIORES";
+  lines.push(escBold(true) + (titulo.length <= ctx.width ? titulo : "DEVOL. DE DIAS ANTERIORES") + escBold(false));
+  lines.push(ctx.sep);
+  for (const metodo of arr(devoluciones.por_metodo)) {
+    if (num(metodo.total) > 0) lines.push(leftRight(`  ${labelMetodo(text(metodo.metodo))}:`, `-${money(metodo.total)}`, ctx.width));
+  }
+  lines.push(ctx.sep);
+  const pedidos = arr(devoluciones.items).length;
+  lines.push(escBold(true) + leftRight(pedidos > 0 ? `TOTAL DEVUELTO (${pedidos}):` : "TOTAL DEVUELTO:", `-${money(devoluciones.total)}`, ctx.width) + escBold(false));
+  lines.push("");
+}
 function renderCashSummary(lines, data, metodos, gastos, ingresosCaja, domicilios, ctx) {
   const efectivo = metodos.length ? metodos.find((m) => text(m.clave) === "efectivo") : void 0;
   const ventaEf = efectivo ? num(efectivo.venta) : num(data.total_efectivo);
@@ -4260,6 +4274,8 @@ function renderCashSummary(lines, data, metodos, gastos, ingresosCaja, domicilio
   if (num(gastosEf?.total) > 0) lines.push(leftRight("- Egresos:", `-${money(gastosEf?.total)}`, ctx.width));
   if (num(domicilios?.recaudado_efectivo) > 0) lines.push(leftRight("+ Domicilio:", money(domicilios?.recaudado_efectivo), ctx.width));
   if (num(domicilios?.liquidado_efectivo) > 0) lines.push(leftRight("- Liq. domicilio:", `-${money(domicilios?.liquidado_efectivo)}`, ctx.width));
+  const devoluciones = isRecord2(data.devoluciones) ? data.devoluciones : void 0;
+  if (num(devoluciones?.efectivo) > 0) lines.push(leftRight("- Devoluciones:", `-${money(devoluciones?.efectivo)}`, ctx.width));
   lines.push(...renderRetirosCaja(data.retiros_caja, ctx.width));
   lines.push(ctx.sep);
   lines.push(escBold(true) + leftRight("Esperado:", money(data.efectivo_esperado), ctx.width) + escBold(false));

@@ -189,6 +189,7 @@ export function renderCierreCaja(data: ThermalDocumentPayload, options: ThermalR
   renderExpenseSummary(lines, gastos, ctx);
   renderCashIncomeSummary(lines, ingresosCaja, ctx);
   renderCarteraSummary(lines, isRecord(data.cartera) ? data.cartera : undefined, ctx);
+  renderDevoluciones(lines, isRecord(data.devoluciones) ? data.devoluciones : undefined, ctx);
   renderCashSummary(lines, data, metodos, gastos, ingresosCaja, domicilios, ctx);
   renderOrderSummary(lines, data, ctx);
   renderDeliverySummary(lines, domicilios, ctx);
@@ -935,6 +936,25 @@ function renderCarteraSummary(lines: string[], cartera: Row | undefined, ctx: Ct
   lines.push('');
 }
 
+/**
+ * Devoluciones de días anteriores: notas de ajuste hechas en este turno sobre pedidos
+ * de un turno ya cerrado. No bajan las ventas de hoy, pero el efectivo devuelto sí baja
+ * el esperado. Sin devoluciones no se imprime nada.
+ */
+function renderDevoluciones(lines: string[], devoluciones: Row | undefined, ctx: Ctx): void {
+  if (!devoluciones || num(devoluciones.total) <= 0) return;
+  const titulo = 'DEVOLUCIONES DE DIAS ANTERIORES';
+  lines.push(escBold(true) + (titulo.length <= ctx.width ? titulo : 'DEVOL. DE DIAS ANTERIORES') + escBold(false));
+  lines.push(ctx.sep);
+  for (const metodo of arr(devoluciones.por_metodo)) {
+    if (num(metodo.total) > 0) lines.push(leftRight(`  ${labelMetodo(text(metodo.metodo))}:`, `-${money(metodo.total)}`, ctx.width));
+  }
+  lines.push(ctx.sep);
+  const pedidos = arr(devoluciones.items).length;
+  lines.push(escBold(true) + leftRight(pedidos > 0 ? `TOTAL DEVUELTO (${pedidos}):` : 'TOTAL DEVUELTO:', `-${money(devoluciones.total)}`, ctx.width) + escBold(false));
+  lines.push('');
+}
+
 function renderCashSummary(lines: string[], data: ThermalDocumentPayload, metodos: Row[], gastos: Row | undefined, ingresosCaja: Row | undefined, domicilios: Row | undefined, ctx: Ctx): void {
   const efectivo = metodos.length ? metodos.find(m => text(m.clave) === 'efectivo') : undefined;
   const ventaEf = efectivo ? num(efectivo.venta) : num(data.total_efectivo);
@@ -953,6 +973,8 @@ function renderCashSummary(lines: string[], data: ThermalDocumentPayload, metodo
   if (num(gastosEf?.total) > 0) lines.push(leftRight('- Egresos:', `-${money(gastosEf?.total)}`, ctx.width));
   if (num(domicilios?.recaudado_efectivo) > 0) lines.push(leftRight('+ Domicilio:', money(domicilios?.recaudado_efectivo), ctx.width));
   if (num(domicilios?.liquidado_efectivo) > 0) lines.push(leftRight('- Liq. domicilio:', `-${money(domicilios?.liquidado_efectivo)}`, ctx.width));
+  const devoluciones = isRecord(data.devoluciones) ? data.devoluciones : undefined;
+  if (num(devoluciones?.efectivo) > 0) lines.push(leftRight('- Devoluciones:', `-${money(devoluciones?.efectivo)}`, ctx.width));
   lines.push(...renderRetirosCaja(data.retiros_caja, ctx.width));
   lines.push(ctx.sep);
   lines.push(escBold(true) + leftRight('Esperado:', money(data.efectivo_esperado), ctx.width) + escBold(false));
