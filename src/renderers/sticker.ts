@@ -80,7 +80,7 @@ export function renderStickerEntrega(data: ThermalDocumentPayload, options: Stic
   const xTitulo = x0 + (icono ? 4 + 40 + 6 : 8);
   const hora = horaCorta(options.now || new Date(), options.timezone || 'America/Bogota');
   const xHora = x0 + ancho - 6 - hora.length * FUENTES['2'][0];
-  const titulo = recortar((mesa || (llevar ? 'Para llevar' : 'Domicilio')).toUpperCase(), Math.floor((xHora - 8 - xTitulo) / FUENTES['3'][0]));
+  const titulo = tituloFranja((mesa || (llevar ? 'Para llevar' : 'Domicilio')).toUpperCase(), Math.floor((xHora - 8 - xTitulo) / FUENTES['3'][0]));
   p.texto(xTitulo, yFranja + (franjaAlto - 24) / 2, '3', titulo);
   p.texto(xHora, yFranja + (franjaAlto - 20) / 2, '2', hora);
   p.cmd(`REVERSE ${x0},${yFranja},${ancho},${franjaAlto}`);
@@ -310,6 +310,23 @@ function envolver(valor: string, maxChars: number, maxLineas: number): string[] 
   const visibles = lineas.slice(0, maxLineas);
   visibles[maxLineas - 1] = recortar(`${visibles[maxLineas - 1]} ${lineas[maxLineas]}`, maxChars, true);
   return visibles;
+}
+
+/**
+ * Título de la franja. Si no cabe (rollo de 40 mm) se acorta la palabra y nunca el número,
+ * que es lo que distingue una bolsa de otra: DOMIC. 3, LLEVAR 12.
+ */
+function tituloFranja(valor: string, maxChars: number): string {
+  if (valor.length <= maxChars) return valor;
+  const partes = valor.match(/^(.+?) (\S*\d\S*)$/);
+  if (!partes) return recortar(valor, maxChars);
+  const [, palabra, numero] = partes;
+  const cortas = palabra === 'DOMICILIO' ? ['DOMIC.', 'DOM.']
+    : palabra === 'PARA LLEVAR' ? ['LLEVAR', 'LLEV.'] : [];
+  const libres = maxChars - numero.length - 1;
+  const corta = cortas.find((c) => c.length <= libres)
+    ?? (libres >= 2 ? `${palabra.slice(0, libres - 1).trimEnd()}.` : '');
+  return corta ? `${corta} ${numero}` : recortar(numero, maxChars);
 }
 
 function recortar(valor: string, maxChars: number, siempreMarcar = false): string {

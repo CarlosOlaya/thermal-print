@@ -1778,6 +1778,28 @@ assert.match(l5030, /Nota: Recoge a la 1:10 pm/);
 assert.doesNotMatch(latin1(renderStickerEntrega(domicilioSticker, { anchoMm: 40, altoMm: 30, now })), /QRCODE/, 'el QR no cabe en 40 mm');
 assert.doesNotMatch(latin1(renderStickerEntrega(domicilioSticker, { now, qr: false })), /QRCODE/);
 
+// El número del pedido sale siempre: si el título no cabe se acorta la palabra, no el número.
+const tituloSticker = (mesa_nombre, opciones) => textosTspl(renderStickerEntrega({ ...domicilioSticker, mesa_nombre }, { now, ...opciones }))
+  .find((t) => t.f === '3').valor;
+for (const [mesa, corto] of [
+  ['Domicilio 3', 'DOMIC. 3'], ['Domicilio 12', 'DOMIC. 12'], ['Domicilio 123', 'DOM. 123'],
+  ['Para llevar 2', 'LLEVAR 2'], ['Para llevar 12', 'LLEVAR 12'], ['Para llevar 123', 'LLEV. 123'],
+]) {
+  assert.equal(tituloSticker(mesa, { anchoMm: 40 }), corto);
+}
+for (const anchoMm of [50, 57]) {
+  for (const mesa of ['Domicilio 3', 'Domicilio 123', 'Para llevar 2']) {
+    assert.equal(tituloSticker(mesa, { anchoMm }), mesa.toUpperCase(), 'si cabe, el título va completo');
+  }
+  assert.equal(tituloSticker('Para llevar 12', { anchoMm }), 'LLEVAR 12');
+}
+for (const anchoMm of [40, 50, 57]) for (const icono of ['tipo', 'ninguno']) for (const hora of ['14:05', '17:45']) {
+  for (const mesa of ['Domicilio', 'Para llevar', 'Llevar terraza']) for (const numero of [1, 27, 345, 6789]) {
+    const titulo = tituloSticker(`${mesa} ${numero}`, { anchoMm, icono, now: new Date(`2026-05-27T${hora}:00Z`) });
+    assert.ok(titulo.endsWith(` ${numero}`), `${anchoMm} ${icono}: ${titulo}`);
+  }
+}
+
 // Icono: logo del restaurante, moto/bolsa o nada; sin logo cae a moto/bolsa.
 const logoRgba = [];
 for (let i = 0; i < 26 * 26; i++) logoRgba.push(0, 0, 0, i % 3 === 0 ? 255 : 0);

@@ -2571,7 +2571,7 @@ function renderStickerEntrega(data, options = {}) {
   const xTitulo = x0 + (icono ? 4 + 40 + 6 : 8);
   const hora = horaCorta(options.now || /* @__PURE__ */ new Date(), options.timezone || "America/Bogota");
   const xHora = x0 + ancho - 6 - hora.length * FUENTES["2"][0];
-  const titulo = recortar((mesa || (llevar ? "Para llevar" : "Domicilio")).toUpperCase(), Math.floor((xHora - 8 - xTitulo) / FUENTES["3"][0]));
+  const titulo = tituloFranja((mesa || (llevar ? "Para llevar" : "Domicilio")).toUpperCase(), Math.floor((xHora - 8 - xTitulo) / FUENTES["3"][0]));
   p.texto(xTitulo, yFranja + (franjaAlto - 24) / 2, "3", titulo);
   p.texto(xHora, yFranja + (franjaAlto - 20) / 2, "2", hora);
   p.cmd(`REVERSE ${x0},${yFranja},${ancho},${franjaAlto}`);
@@ -2771,6 +2771,16 @@ function envolver(valor, maxChars, maxLineas) {
   const visibles = lineas.slice(0, maxLineas);
   visibles[maxLineas - 1] = recortar(`${visibles[maxLineas - 1]} ${lineas[maxLineas]}`, maxChars, true);
   return visibles;
+}
+function tituloFranja(valor, maxChars) {
+  if (valor.length <= maxChars) return valor;
+  const partes = valor.match(/^(.+?) (\S*\d\S*)$/);
+  if (!partes) return recortar(valor, maxChars);
+  const [, palabra, numero] = partes;
+  const cortas = palabra === "DOMICILIO" ? ["DOMIC.", "DOM."] : palabra === "PARA LLEVAR" ? ["LLEVAR", "LLEV."] : [];
+  const libres = maxChars - numero.length - 1;
+  const corta = cortas.find((c) => c.length <= libres) ?? (libres >= 2 ? `${palabra.slice(0, libres - 1).trimEnd()}.` : "");
+  return corta ? `${corta} ${numero}` : recortar(numero, maxChars);
 }
 function recortar(valor, maxChars, siempreMarcar = false) {
   if (maxChars < 1) return "";
