@@ -1,4 +1,4 @@
-import { escBold, joinTicketLines, qrFilaMarker } from '../escpos';
+import { escBold, joinTicketLines, qrFilaMarker, qrMarker } from '../escpos';
 import { lineasColgantes, lineasOpciones } from './opciones';
 import { qrsDeEntrega } from './qr-entrega';
 import { receiptContactLines, receiptCustomerLines, receiptDetailsLines } from './receipt-header';
@@ -116,6 +116,13 @@ export function renderDatosCliente(data: ThermalDocumentPayload, options: Therma
     : [];
   if (qrs.length) lines.push(ctx.sep, qrFilaMarker(qrs, ctx.width));
   else lines.push('');
+  // Pedido de la carta: el cliente lo sigue en su celular y este código le avisa que llegó.
+  if (data.entrega_url) {
+    lines.push(ctx.sep);
+    lines.push(qrMarker(text(data.entrega_url), 5));
+    lines.push(center('ENTREGADO', ctx.width));
+    lines.push(...wrapWords('Escanealo al entregar el pedido', ctx.width).map(l => center(l, ctx.width)));
+  }
   lines.push(ctx.sep2);
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);

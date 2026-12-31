@@ -3506,6 +3506,12 @@ function renderDatosCliente(data, options = {}) {
   const qrs = /domicilio/i.test(text(data.mesa_nombre)) ? qrsDeEntrega(cliente, data.ciudad, data.tenant_nombre) : [];
   if (qrs.length) lines.push(ctx.sep, qrFilaMarker(qrs, ctx.width));
   else lines.push("");
+  if (data.entrega_url) {
+    lines.push(ctx.sep);
+    lines.push(qrMarker(text(data.entrega_url), 5));
+    lines.push(center("ENTREGADO", ctx.width));
+    lines.push(...wrapWords("Escanealo al entregar el pedido", ctx.width).map((l) => center(l, ctx.width)));
+  }
   lines.push(ctx.sep2);
   lines.push(footer(ctx.width, options.footer));
   return joinTicketLines(lines, ctx.width);

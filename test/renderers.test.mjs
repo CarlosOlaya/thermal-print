@@ -240,6 +240,24 @@ for (const columns of [30, 32, 42, 48]) {
   const vacia = renderDatosCliente({ ...base, cliente: { nombre: 'Ana' } }, { columns, now });
   assert.ok(!vacia.includes('\x1E'));
 
+  // Domicilio de la carta: un código más, aparte y al final, para avisar que llegó.
+  const entrega_url = 'https://carta.foodly.com.co/entrega/XwwfbnsOTDmaUw2KTBsudw';
+  const conEntrega = renderDatosCliente({ ...base, entrega_url }, { columns, now });
+  assert.deepEqual(urls(conEntrega), [...urls(completa), entrega_url]);
+  assert.match(conEntrega, /WHATSAPP *\n-+\n\x1E.+\x1E\n +ENTREGADO *\n *Escanealo al entregar el\s+pedido *\n=+\n/);
+  assert.equal(conEntrega.replace(/-+\n\x1E[^\n]+entrega\/[^=]+=/, '='), completa, 'lo demás no cambia');
+  assert.equal(
+    imagenes(textToEscPosBytes(conEntrega)).length, 2,
+    'el de entrega va nativo: solo la fila y la firma son imagen',
+  );
+  assert.ok(nativos(textToEscPosBytes(conEntrega)) > 0);
+  assert.ok(renderPrecuenta({ ...base, entrega_url }, { columns, now }).endsWith(conEntrega));
+  for (const linea of conEntrega.split('\n')) {
+    if (!linea.includes('\x1E') && !isFoodlyFooterLine(linea)) {
+      assert.ok(sinMarcas(linea).replace(/\x1C/g, '').length <= columns);
+    }
+  }
+
   // Para llevar o una mesa: no hay recorrido.
   for (const mesa_nombre of ['Llevar 2', 'Terraza 1']) {
     assert.ok(!renderDatosCliente({ ...base, mesa_nombre }, { columns, now }).includes('\x1E'));
